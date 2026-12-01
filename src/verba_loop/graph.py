@@ -1,11 +1,15 @@
 import operator
 import re
+from dataclasses import dataclass
 from typing import Annotated, Literal, TypedDict
 
+import psycopg
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -61,6 +65,11 @@ class CritiqueResult(BaseModel):
     @property
     def approved(self) -> bool:
         return self.score >= APPROVAL_THRESHOLD
+
+
+@dataclass(frozen=True)
+class Context:
+    conn: psycopg.Connection
 
 
 class BlogState(TypedDict):
@@ -130,6 +139,25 @@ def edit(state: BlogState) -> dict:
     return {"draft": message.text, "revision": 1}
 
 
+def save_version(state: BlogState, config: RunnableConfig, runtime: Runtime[Context]) -> dict:
+    runtime.context.conn.execute(
+        """
+        INSERT INTO drafts (thread_id, version, content, critique, banned_hits)
+        VALUES (%s, %s, %s, %s::jsonb, %s)
+        ON CONFLICT (thread_id, version) DO UPDATE
+        SET content = EXCLUDED.content, critique = EXCLUDED.critique, banned_hits = EXCLUDED.banned_hits
+        """,
+        (
+            config["configurable"]["thread_id"],
+            state["revision"] + 1,
+            state["draft"],
+            state["critique"].model_dump_json(),
+            state["banned_hits"],
+        ),
+    )
+    return {}
+
+
 def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
     nothing_to_fix = state["critique"].approved or not state["critique"].issues
     if (nothing_to_fix and not state["banned_hits"]) or state["revision"] >= MAX_REVISIONS:
@@ -138,10 +166,10 @@ def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
 
 
 def build_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
-    builder = StateGraph(BlogState)
-    builder.add_sequence([ideate, select_topic, write_draft, review])
+    builder = StateGraph(BlogState, context_schema=Context)
+    builder.add_sequence([ideate, select_topic, write_draft, review, save_version])
     builder.add_node(edit)
     builder.add_edge(START, "ideate")
-    builder.add_conditional_edges("review", route_after_review)
+    builder.add_conditional_edges("save_version", route_after_review)
     builder.add_edge("edit", "review")
     return builder.compile(checkpointer=checkpointer)

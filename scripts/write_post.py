@@ -7,7 +7,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 from psycopg.rows import dict_row
 
-from verba_loop.graph import SERDE, Topic, TopicChoice, build_graph
+from verba_loop.graph import SERDE, Context, Topic, TopicChoice, build_graph
 from verba_loop.i18n import t
 from verba_loop.profile import load_profile
 
@@ -33,11 +33,15 @@ def main() -> None:
     args = parser.parse_args()
 
     url = os.environ["DATABASE_URL"]
-    with psycopg.connect(url, autocommit=True, row_factory=dict_row) as conn:
-        saver = PostgresSaver(conn, serde=SERDE)
+    with (
+        psycopg.connect(url, autocommit=True, row_factory=dict_row) as saver_conn,
+        psycopg.connect(url, autocommit=True) as app_conn,
+    ):
+        saver = PostgresSaver(saver_conn, serde=SERDE)
         saver.setup()
         graph = build_graph(saver)
         cfg = {"configurable": {"thread_id": args.thread or str(uuid.uuid4())}}
+        context = Context(conn=app_conn)
 
         if args.thread:
             interrupts = graph.get_state(cfg).interrupts
@@ -46,11 +50,10 @@ def main() -> None:
             proposals = interrupts[0].value
         else:
             print(t("cli.thread", thread_id=cfg["configurable"]["thread_id"]))
-            with psycopg.connect(url) as profile_conn:
-                profile = load_profile(profile_conn)
-            proposals = graph.invoke({"profile": profile, "hint": args.hint}, cfg)["__interrupt__"][0].value
+            profile = load_profile(app_conn)
+            proposals = graph.invoke({"profile": profile, "hint": args.hint}, cfg, context=context)["__interrupt__"][0].value
 
-        out = graph.invoke(Command(resume=ask_choice(proposals).model_dump()), cfg)
+        out = graph.invoke(Command(resume=ask_choice(proposals).model_dump()), cfg, context=context)
     print(out["draft"])
 
 

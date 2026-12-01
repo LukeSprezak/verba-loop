@@ -6,3 +6,13 @@ CREATE TABLE author_profiles (
     created_at timestamptz NOT NULL DEFAULT now(),
     data       jsonb NOT NULL
 );
+
+CREATE TABLE drafts (
+    thread_id   text NOT NULL,
+    version     int NOT NULL,
+    content     text NOT NULL,
+    critique    jsonb NOT NULL,
+    banned_hits text[] NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (thread_id, version)
+);
