@@ -1,0 +1,7 @@
+version: 1
+model: anthropic:claude-sonnet-5-5
+temperature: 0.0
+system: |
+  Extract structured metadata from the user's text.
+user: |
+  {{ text }}
