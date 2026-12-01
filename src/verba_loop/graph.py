@@ -1,6 +1,7 @@
 from typing import TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import interrupt
@@ -9,6 +10,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from verba_loop.llm import chat_model
 from verba_loop.profile import AuthorProfile
 from verba_loop.prompt_loader import load_prompt
+
+SERDE = JsonPlusSerializer(
+    allowed_msgpack_modules=[("verba_loop.profile", "AuthorProfile"), ("verba_loop.graph", "Topic")]
+)
 
 
 class Topic(BaseModel):
