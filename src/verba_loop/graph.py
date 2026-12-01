@@ -131,7 +131,8 @@ def edit(state: BlogState) -> dict:
 
 
 def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
-    if (state["critique"].approved and not state["banned_hits"]) or state["revision"] >= MAX_REVISIONS:
+    nothing_to_fix = state["critique"].approved or not state["critique"].issues
+    if (nothing_to_fix and not state["banned_hits"]) or state["revision"] >= MAX_REVISIONS:
         return END
     return "edit"
 
