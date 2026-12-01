@@ -3,6 +3,7 @@ import os
 import uuid
 
 import psycopg
+from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 from psycopg.rows import dict_row
@@ -40,7 +41,12 @@ def main() -> None:
         saver = PostgresSaver(saver_conn, serde=SERDE)
         saver.setup()
         graph = build_graph(saver)
-        cfg = {"configurable": {"thread_id": args.thread or str(uuid.uuid4())}}
+        thread_id = args.thread or str(uuid.uuid4())
+        cfg = {
+            "configurable": {"thread_id": thread_id},
+            "callbacks": [CallbackHandler()],
+            "metadata": {"langfuse_session_id": thread_id},
+        }
         context = Context(conn=app_conn)
 
         if args.thread:
@@ -49,7 +55,7 @@ def main() -> None:
                 parser.error(t("cli.thread_not_waiting", thread_id=args.thread))
             proposals = interrupts[0].value
         else:
-            print(t("cli.thread", thread_id=cfg["configurable"]["thread_id"]))
+            print(t("cli.thread", thread_id=thread_id))
             profile = load_profile(app_conn)
             proposals = graph.invoke({"profile": profile, "hint": args.hint}, cfg, context=context)["__interrupt__"][0].value
 

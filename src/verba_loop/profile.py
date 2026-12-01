@@ -27,7 +27,7 @@ def build_profile() -> AuthorProfile:
     if not samples:
         raise FileNotFoundError(f"No *.md samples in {SAMPLES_DIR}")
     spec = load_prompt("profiler")
-    analysis = chat_model(spec).with_structured_output(StyleAnalysis).invoke(spec.render(samples=samples))
+    analysis = chat_model(spec, StyleAnalysis).invoke(spec.render(samples=samples))
     assert isinstance(analysis, StyleAnalysis)
     return AuthorProfile(**analysis.model_dump(), sample_excerpts=_pick_excerpts(samples))
 

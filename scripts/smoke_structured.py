@@ -11,7 +11,7 @@ class SmokeResult(BaseModel):
 
 def main() -> None:
     spec = load_prompt("smoke")
-    model = chat_model(spec).with_structured_output(SmokeResult)
+    model = chat_model(spec, SmokeResult)
     result = model.invoke(spec.render(text="LangGraph lets you build stateful multi-agent workflows as graphs of nodes."))
     assert isinstance(result, SmokeResult)
     print(result.model_dump_json(indent=2))

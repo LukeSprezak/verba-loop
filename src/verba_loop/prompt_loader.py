@@ -12,8 +12,10 @@ _jinja = Environment(undefined=StrictUndefined, keep_trailing_newline=True, trim
 class PromptSpec(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    name: str
     version: int
     model: str
+    fallbacks: list[str] = []
     temperature: float
     system: str
     user: str
@@ -27,4 +29,4 @@ class PromptSpec(BaseModel):
 
 def load_prompt(name: str) -> PromptSpec:
     raw = yaml.safe_load((PROMPTS_DIR / f"{name}.yaml").read_text(encoding="utf-8"))
-    return PromptSpec.model_validate(raw)
+    return PromptSpec.model_validate({**raw, "name": name})

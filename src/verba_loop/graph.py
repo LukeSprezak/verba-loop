@@ -97,7 +97,7 @@ def _phrase_pattern(phrase: str) -> str:
 
 def ideate(state: BlogState) -> dict:
     spec = load_prompt("ideator")
-    result = chat_model(spec).with_structured_output(TopicProposals).invoke(
+    result = chat_model(spec, TopicProposals).invoke(
         spec.render(profile=state["profile"], hint=state["hint"])
     )
     assert isinstance(result, TopicProposals)
@@ -119,7 +119,7 @@ def write_draft(state: BlogState) -> dict:
 
 def review(state: BlogState) -> dict:
     spec = load_prompt("critic")
-    result = chat_model(spec).with_structured_output(CritiqueResult).invoke(
+    result = chat_model(spec, CritiqueResult).invoke(
         spec.render(profile=state["profile"], topic=state["topic"], draft=state["draft"])
     )
     assert isinstance(result, CritiqueResult)
