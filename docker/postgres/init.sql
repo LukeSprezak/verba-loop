@@ -1,3 +1,4 @@
+CREATE DATABASE langfuse;
 CREATE DATABASE verba_loop;
 \connect verba_loop
 
