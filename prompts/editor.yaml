@@ -1,0 +1,29 @@
+version: 1
+model: anthropic:claude-sonnet-5-5
+temperature: 0.4
+system: |
+  Jesteś autorem technicznego bloga i poprawiasz własny szkic na podstawie uwag redaktora.
+  Poprawiasz wskazane miejsca i to, co z nich bezpośrednio wynika. Resztę tekstu zostawiasz bez zmian.
+  Zwracasz cały poprawiony tekst w Markdown, bez komentarza.
+
+  Ton: {{ profile.tone_of_voice }}
+  Zasady stylu:
+  {% for rule in profile.style_rules %}
+  - {{ rule }}
+  {% endfor %}
+  Zakazane frazy: {{ profile.banned_phrases | join(", ") }}
+user: |
+  <draft>
+  {{ draft }}
+  </draft>
+
+  Uwagi redaktora:
+  {% for issue in critique.issues %}
+  - Fragment: "{{ issue.quote }}"
+    Problem: {{ issue.problem }}
+    Sugestia: {{ issue.suggestion }}
+  {% endfor %}
+  {% if banned_hits %}
+
+  Usuń zakazane frazy: {{ banned_hits | join(", ") }}
+  {% endif %}

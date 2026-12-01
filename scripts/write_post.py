@@ -8,20 +8,21 @@ from langgraph.types import Command
 from psycopg.rows import dict_row
 
 from verba_loop.graph import SERDE, Topic, TopicChoice, build_graph
+from verba_loop.i18n import t
 from verba_loop.profile import load_profile
 
 
 def ask_choice(proposals: list[Topic]) -> TopicChoice:
     for number, topic in enumerate(proposals, 1):
-        print(f"\n{number}. {topic.title}\n   Teza: {topic.angle}")
+        print(t("cli.topic", number=number, title=topic.title, angle=topic.angle))
         for h2 in topic.outline:
-            print(f"   - {h2}")
+            print(t("cli.outline_item", heading=h2))
     while True:
-        raw = input(f"\nWybierz temat [1-{len(proposals)}]: ").strip()
+        raw = input(t("cli.choose_topic", count=len(proposals))).strip()
         if raw.isdigit() and 1 <= int(raw) <= len(proposals):
             break
-        print("Nieprawidłowy numer.")
-    notes = input("Uwagi do szkicu (Enter = brak): ").strip()
+        print(t("cli.invalid_number"))
+    notes = input(t("cli.extra_notes")).strip()
     return TopicChoice(index=int(raw) - 1, extra_notes=notes or None)
 
 
@@ -41,10 +42,10 @@ def main() -> None:
         if args.thread:
             interrupts = graph.get_state(cfg).interrupts
             if not interrupts:
-                parser.error(f"wątek {args.thread} nie czeka na wybór tematu")
+                parser.error(t("cli.thread_not_waiting", thread_id=args.thread))
             proposals = interrupts[0].value
         else:
-            print(f"thread: {cfg['configurable']['thread_id']}")
+            print(t("cli.thread", thread_id=cfg["configurable"]["thread_id"]))
             with psycopg.connect(url) as profile_conn:
                 profile = load_profile(profile_conn)
             proposals = graph.invoke({"profile": profile, "hint": args.hint}, cfg)["__interrupt__"][0].value

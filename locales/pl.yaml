@@ -1,0 +1,22 @@
+cli.thread: "wątek: {thread_id}"
+cli.topic: "\n{number}. {title}\n   Teza: {angle}"
+cli.outline_item: "   - {heading}"
+cli.choose_topic: "\nWybierz temat [1-{count}]: "
+cli.invalid_number: "Nieprawidłowy numer."
+cli.extra_notes: "Uwagi do szkicu (Enter = brak): "
+cli.thread_not_waiting: "wątek {thread_id} nie czeka na wybór tematu"
+
+schema.style.tone_of_voice: "Ton i rejestr autora w 1-2 zdaniach, np. 'bezpośredni, lekko ironiczny, techniczny bez żargonu marketingowego'."
+schema.style.style_rules: "Konkretne, sprawdzalne zasady stylu widoczne w próbkach: długość zdań, budowa akapitów, użycie przykładów i kodu, sposób zwracania się do czytelnika. Każda zasada to jedno zdanie w trybie rozkazującym."
+schema.style.banned_phrases: "Frazy i konstrukcje typowe dla generycznych tekstów blogowych i korpomowy, których autor wyraźnie unika."
+
+schema.topic.title: "Tytuł artykułu, konkretny, bez clickbaitu."
+schema.topic.angle: "Teza artykułu w jednym zdaniu, z którą czytelnik mógłby się nie zgodzić."
+schema.topic.outline: "Od 3 do 6 nagłówków H2, sam tekst bez '##' i bez numeracji."
+
+schema.issue.quote: "Dosłowny cytat ze szkicu, którego dotyczy problem. Krótki, ale jednoznacznie wskazujący miejsce."
+schema.issue.problem: "Na czym polega problem: łamana zasada stylu, zakazana fraza, luka w argumentacji albo błąd merytoryczny."
+schema.issue.suggestion: "Konkretna poprawka: jak przepisać ten fragment albo co dodać lub usunąć."
+
+schema.critique.score: "Ocena szkicu od 1 do 10. {threshold} i więcej oznacza tekst gotowy do publikacji bez dalszych poprawek."
+schema.critique.issues: "Problemy do poprawienia, od najważniejszego. Pusta lista tylko wtedy, gdy tekst nie wymaga zmian."
