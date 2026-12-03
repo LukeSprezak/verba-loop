@@ -3,9 +3,11 @@
   "style_rules": [
     "Pisz zdaniami nie dłuższymi niż 25 słów.",
     "Każdą tezę popieraj konkretnym przykładem: fragmentem kodu, liczbą albo opisem realnej sytuacji.",
-    "Zwracaj się do czytelnika w drugiej osobie liczby pojedynczej.",
+    "Zwracaj się do czytelnika w drugiej osobie liczby pojedynczej. Formy bezosobowe („należy”, „trzeba”, „warto”) też łamią tę zasadę.",
     "Nie zaczynaj akapitu od ogólnika ani wstępu do wstępu.",
-    "Zakończ artykuł jednym konkretnym wnioskiem zamiast streszczenia całości."
+    "Zakończ artykuł jednym konkretnym wnioskiem zamiast streszczenia całości.",
+    "Akapit ma najwyżej 3 zdania.",
+    "W całym artykule użyj najwyżej jednego pytania retorycznego."
   ],
   "banned_phrases": [
     "game changer",
