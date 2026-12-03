@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_every_used_key_exists() -> None:
     used = {
         key
-        for directory in (ROOT / "src", ROOT / "scripts")
+        for directory in (ROOT / "src", ROOT / "scripts", ROOT / "tests")
         for path in directory.rglob("*.py")
         for key in re.findall(r'\bt\("([\w.]+)"', path.read_text(encoding="utf-8"))
     }
