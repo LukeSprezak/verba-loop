@@ -20,3 +20,7 @@ schema.issue.suggestion: "Konkretna poprawka: jak przepisać ten fragment albo c
 
 schema.critique.score: "Ocena szkicu od 1 do 10. {threshold} i więcej oznacza tekst gotowy do publikacji bez dalszych poprawek."
 schema.critique.issues: "Problemy do poprawienia, od najważniejszego. Pusta lista tylko wtedy, gdy tekst nie wymaga zmian."
+
+schema.verdict.rule: "Treść ocenianej zasady stylu, przepisana dosłownie z listy."
+schema.verdict.satisfied: "Czy tekst przestrzega tej zasady w całości."
+schema.verdict.evidence: "Dosłowny cytat z tekstu: fragment łamiący zasadę albo, gdy jest spełniona, fragment, który to pokazuje."

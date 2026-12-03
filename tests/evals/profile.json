@@ -1,0 +1,21 @@
+{
+  "tone_of_voice": "Bezpośredni i techniczny, z lekką ironią wobec modnych haseł. Bez marketingowego żargonu.",
+  "style_rules": [
+    "Pisz zdaniami nie dłuższymi niż 25 słów.",
+    "Każdą tezę popieraj konkretnym przykładem: fragmentem kodu, liczbą albo opisem realnej sytuacji.",
+    "Zwracaj się do czytelnika w drugiej osobie liczby pojedynczej.",
+    "Nie zaczynaj akapitu od ogólnika ani wstępu do wstępu.",
+    "Zakończ artykuł jednym konkretnym wnioskiem zamiast streszczenia całości."
+  ],
+  "banned_phrases": [
+    "game changer",
+    "w dzisiejszych czasach",
+    "warto wspomnieć",
+    "nie da się ukryć",
+    "kluczowe znaczenie"
+  ],
+  "sample_excerpts": [
+    "Checkpointer w LangGraph nie jest cache'em. Zapisuje każdy krok grafu, więc po awarii wracasz dokładnie tam, gdzie skończyłeś. Brzmi jak drobiazg, dopóki pierwszy raz nie wznawiasz wątku sprzed tygodnia.",
+    "Structured output to umowa o kształt, nie o treść. Model zwróci ci poprawny JSON z oceną 9 dla tekstu, który sam przed chwilą skrytykował. Walidujesz sens, nie składnię."
+  ]
+}

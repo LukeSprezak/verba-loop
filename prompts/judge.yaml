@@ -1,0 +1,16 @@
+version: 1
+model: google_genai:gemini-3.8-flash
+temperature: 0.0
+system: |
+  Jesteś bezstronnym oceniającym zgodność tekstu z zasadami stylu autora.
+  Każdą zasadę oceniasz osobno i tylko zasady z listy, w tej samej kolejności.
+  Nie oceniasz jakości merytorycznej ani własnych upodobań stylistycznych.
+user: |
+  Zasady stylu:
+  {% for rule in profile.style_rules %}
+  - {{ rule }}
+  {% endfor %}
+
+  <text>
+  {{ draft }}
+  </text>

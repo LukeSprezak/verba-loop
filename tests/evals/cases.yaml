@@ -1,0 +1,29 @@
+- id: checkpointy
+  topic:
+    title: Checkpointy w LangGraph to dziennik, nie cache
+    angle: Checkpointer zapisuje historię stanu grafu, a traktowanie go jak cache prowadzi do błędów przy wznawianiu.
+    outline:
+      - Czym jest checkpoint
+      - Wznawianie po interrupt
+      - Kiedy checkpointer szkodzi
+  extra_notes: null
+
+- id: structured-output
+  topic:
+    title: Structured output nie zwalnia z walidacji
+    angle: Schemat wymuszony po stronie API gwarantuje kształt odpowiedzi, ale nie jej sens, więc walidacja domenowa zostaje po stronie kodu.
+    outline:
+      - Co gwarantuje json_schema
+      - Czego nie gwarantuje
+      - Walidacja domenowa w Pydantic
+  extra_notes: Dodaj przykład modelu Pydantic z ograniczeniem ge/le.
+
+- id: fallbacki
+  topic:
+    title: Fallback na innego dostawcę LLM to nie darmowe ubezpieczenie
+    angle: Fallback między dostawcami zmienia zachowanie promptów, więc trzeba go testować jak osobny model.
+    outline:
+      - Po co fallback
+      - Co się zmienia przy zmianie dostawcy
+      - Jak testować fallback
+  extra_notes: null
