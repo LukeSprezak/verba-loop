@@ -23,3 +23,8 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["eval: evaluations with real LLM calls, run with -m eval"]
+addopts = "-m 'not eval'"
