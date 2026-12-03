@@ -10,11 +10,10 @@ from langfuse import get_client
 from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
+from tests.evals.judge import StyleScore, StyleVerdict, judge_style, score_verdict
 from verba_loop.graph import SERDE, BlogState, Context, Topic, build_graph
-from verba_loop.i18n import t
-from verba_loop.llm import chat_model
 from verba_loop.profile import AuthorProfile
 from verba_loop.prompt_loader import load_prompt
 
@@ -27,45 +26,27 @@ class EvalCase(BaseModel):
     extra_notes: str | None
 
 
-class RuleVerdict(BaseModel):
-    rule: str = Field(description=t("schema.verdict.rule"))
-    satisfied: bool = Field(description=t("schema.verdict.satisfied"))
-    evidence: str = Field(description=t("schema.verdict.evidence"))
-
-
-class StyleVerdict(BaseModel):
-    verdicts: list[RuleVerdict]
-
-    @property
-    def pass_rate(self) -> float:
-        return sum(v.satisfied for v in self.verdicts) / len(self.verdicts)
-
-
 @dataclass(frozen=True)
 class EvalRun:
     state: BlogState
     verdict: StyleVerdict
+    score: StyleScore
 
 
 CASES = [EvalCase.model_validate(case) for case in yaml.safe_load((EVALS_DIR / "cases.yaml").read_text(encoding="utf-8"))]
 
 
-def judge_style(profile: AuthorProfile, draft: str) -> StyleVerdict:
-    spec = load_prompt("judge")
-    verdict = chat_model(spec, StyleVerdict).invoke(spec.render(profile=profile, draft=draft))
-    assert isinstance(verdict, StyleVerdict)
-    return verdict
-
-
 def report_scores(thread_id: str, run: EvalRun, metadata: dict[str, object]) -> None:
     client = get_client()
-    failed = [f"{v.rule}: {v.evidence}" for v in run.verdict.verdicts if not v.satisfied]
     client.create_score(
-        name="style_pass_rate",
-        value=run.verdict.pass_rate,
+        name="style_violations_per_1k",
+        value=run.score.violations_per_1k,
         session_id=thread_id,
-        comment="\n".join(failed),
+        comment="\n".join(f"{count}x {rule}" for rule, count in run.score.per_rule.items()),
         metadata=metadata,
+    )
+    client.create_score(
+        name="judge_unverified_quotes", value=run.score.unverified_quotes, session_id=thread_id, metadata=metadata
     )
     client.create_score(name="edit_rounds", value=run.state["revision"], session_id=thread_id, metadata=metadata)
 
@@ -102,6 +83,7 @@ def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
             as_node="select_topic",
         )
         state = graph.invoke(None, cfg, context=Context(conn=app_conn))
-    run = EvalRun(state=state, verdict=judge_style(profile, state["draft"]))
+    verdict = judge_style(profile, state["draft"])
+    run = EvalRun(state=state, verdict=verdict, score=score_verdict(verdict, state["draft"]))
     report_scores(thread_id, run, {"case_id": case.id, **versions})
     return run
