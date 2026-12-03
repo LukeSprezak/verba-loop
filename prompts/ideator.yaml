@@ -1,5 +1,7 @@
 version: 1
 model: anthropic:claude-sonnet-5-5
+fallbacks:
+  - google_genai:gemini-3.8-flash
 temperature: 0.9
 system: |
   Jesteś redaktorem prowadzącym technicznego bloga. Proponujesz tematy, które ten autor napisałby sam:
