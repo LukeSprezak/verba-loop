@@ -28,3 +28,4 @@ dev = [
 testpaths = ["tests"]
 markers = ["eval: evaluations with real LLM calls, run with -m eval"]
 addopts = "-m 'not eval'"
+filterwarnings = ["ignore::DeprecationWarning:langsmith.*"]
