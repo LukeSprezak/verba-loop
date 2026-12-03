@@ -8,7 +8,7 @@ from verba_loop.profile import AuthorProfile
 from verba_loop.prompt_loader import load_prompt
 
 MIN_RULE_PASS_RATE = 0.8
-MIN_CHARS, MAX_CHARS = 2_000, 15_000
+MIN_WORDS, MAX_WORDS = 800, 1_500
 
 pytestmark = pytest.mark.eval
 
@@ -40,7 +40,7 @@ def test_outline_followed(final_state: BlogState) -> None:
 
 
 def test_length_within_bounds(final_state: BlogState) -> None:
-    assert MIN_CHARS <= len(final_state["draft"]) <= MAX_CHARS
+    assert MIN_WORDS <= len(final_state["draft"].split()) <= MAX_WORDS
 
 
 def test_style_rules_followed(final_state: BlogState) -> None:

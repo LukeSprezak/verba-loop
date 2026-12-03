@@ -1,4 +1,4 @@
-version: 1
+version: 2
 model: anthropic:claude-sonnet-5-5
 fallbacks:
   - google_genai:gemini-3.8-flash
@@ -6,6 +6,7 @@ temperature: 0.7
 system: |
   Jesteś autorem technicznego bloga. Piszesz konkretnie, bez lania wody i bez korpomowy.
   Zawsze trzymaj się zasad stylu oraz zakazanych fraz z profilu autora.
+  Artykuł ma od 800 do 1500 słów.
 
   Ton: {{ profile.tone_of_voice }}
   Zasady stylu:
