@@ -68,3 +68,17 @@ def test_editor_render_lists_issues_and_banned_hits(profile: AuthorProfile) -> N
     for issue in critique.issues:
         assert issue.quote in user and issue.problem in user and issue.suggestion in user
     assert "game changer" in user
+
+
+@pytest.mark.parametrize("with_previous", [False, True])
+def test_critic_render_previous_critique(profile: AuthorProfile, topic: Topic, with_previous: bool) -> None:
+    previous = CritiqueResult(score=6, issues=[Issue(quote="stary cytat", problem="stary problem", suggestion="s")])
+    _, user = (
+        m.content
+        for m in load_prompt("critic").render(
+            profile=profile, topic=topic, draft="szkic", previous_critique=previous if with_previous else None
+        )
+    )
+    assert isinstance(user, str)
+    assert_clean(user)
+    assert ("stary cytat" in user and "stary problem" in user) is with_previous

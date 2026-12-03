@@ -120,7 +120,12 @@ def write_draft(state: BlogState) -> dict:
 def review(state: BlogState) -> dict:
     spec = load_prompt("critic")
     result = chat_model(spec, CritiqueResult).invoke(
-        spec.render(profile=state["profile"], topic=state["topic"], draft=state["draft"])
+        spec.render(
+            profile=state["profile"],
+            topic=state["topic"],
+            draft=state["draft"],
+            previous_critique=state["critique"] if state["revision"] else None,
+        )
     )
     assert isinstance(result, CritiqueResult)
     return {"critique": result, "banned_hits": find_banned_phrases(state["draft"], state["profile"].banned_phrases)}

@@ -1,4 +1,4 @@
-version: 1
+version: 2
 model: anthropic:claude-sonnet-5-5
 fallbacks:
   - google_genai:gemini-3.8-flash
@@ -17,6 +17,15 @@ system: |
 user: |
   Tytuł: {{ topic.title }}
   Teza: {{ topic.angle }}
+  {% if previous_critique %}
+
+  Twoje uwagi z poprzedniej rundy:
+  {% for issue in previous_critique.issues %}
+  - "{{ issue.quote }}": {{ issue.problem }}
+  {% endfor %}
+  Najpierw sprawdź, czy każda z nich została poprawiona. Niepoprawione zgłoś ponownie.
+  Nowe problemy zgłaszaj tylko wtedy, gdy powstały w wyniku poprawek albo są poważne.
+  {% endif %}
 
   <draft>
   {{ draft }}
