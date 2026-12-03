@@ -59,7 +59,11 @@ def profile() -> AuthorProfile:
 @pytest.fixture(scope="module", params=CASES, ids=lambda case: case.id)
 def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
     case: EvalCase = request.param
-    versions = {"critic_version": load_prompt("critic").version, "writer_version": load_prompt("writer").version}
+    versions = {
+        "critic_version": load_prompt("critic").version,
+        "writer_version": load_prompt("writer").version,
+        "judge_version": load_prompt("judge").version,
+    }
     url = os.environ["DATABASE_URL"]
     thread_id = f"eval-{case.id}-{uuid.uuid4()}"
     cfg = {
@@ -67,7 +71,12 @@ def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
         "callbacks": [CallbackHandler()],
         "metadata": {
             "langfuse_session_id": thread_id,
-            "langfuse_tags": ["eval", f"critic-v{versions['critic_version']}", f"writer-v{versions['writer_version']}"],
+            "langfuse_tags": [
+                "eval",
+                f"critic-v{versions['critic_version']}",
+                f"writer-v{versions['writer_version']}",
+                f"judge-v{versions['judge_version']}",
+            ],
         },
     }
     with (
@@ -83,7 +92,7 @@ def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
             as_node="select_topic",
         )
         state = graph.invoke(None, cfg, context=Context(conn=app_conn))
-    verdict = judge_style(profile, state["draft"])
+    verdict = judge_style(profile, state["draft"], cfg)
     run = EvalRun(state=state, verdict=verdict, score=score_verdict(verdict, state["draft"]))
     report_scores(thread_id, run, {"case_id": case.id, **versions})
     return run

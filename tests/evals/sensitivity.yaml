@@ -1,0 +1,170 @@
+draft: |
+  Zaimplementowanie fallbacku wydaje się banalnie proste. Konfigurujesz LiteLLM, dopisujesz dwa modele w pliku konfiguracyjnym i idziesz na kawę. Gdy OpenAI rzuci kodem 503, zapytanie natychmiast poleci do modelu Anthropic. Na papierze zyskujesz niemal stuprocentową bezawaryjność bez pisania skomplikowanej logiki.
+
+  Rzeczywistość weryfikuje ten optymizm przy pierwszym poważniejszym incydencie. Dostępność infrastruktury to nie to samo co poprawność działania aplikacji. Jeśli traktujesz inny model LLM jak wymienną bazę danych, twój system po cichu wygeneruje śmieciowe dane.
+
+  ## Po co fallback
+
+  Fallback budujesz po to, aby utrzymać ciągłość działania systemu w warunkach brzegowych. API dostawców LLM zawodzą regularnie na trzy sposoby:
+
+  1. Przekroczenie limitów zapytań (HTTP 429). Twoja aplikacja rośnie szybciej niż limity organizacji w OpenAI.
+  2. Globalne awarie infrastruktury (HTTP 500, 502, 503). Model po prostu przestaje odpowiadać na kilkadziesiąt minut.
+  3. Degradacja wydajności (Timeouts). Model odpowiada, ale generowanie pierwszego tokenu zajmuje 45 sekund zamiast 800 milisekund.
+
+  Spójrz na prosty mechanizm w bibliotece `litellm`:
+
+  ```python
+  from litellm import Router
+
+  model_list = [
+      {
+          "model_name": "production-llm",
+          "litellm_params": {
+              "model": "gpt-4o",
+              "api_key": "sk-openai...",
+          },
+      },
+      {
+          "model_name": "production-llm",
+          "litellm_params": {
+              "model": "claude-3-5-sonnet-20241022",
+              "api_key": "sk-ant...",
+          },
+      },
+  ]
+
+  router = Router(model_list=model_list, fallbacks=[{"production-llm": ["claude-3-5-sonnet-20241022"]}])
+  ```
+
+  Ten kod chroni cię przed kodem HTTP 503 ze strony OpenAI. Nie chroni cię jednak przed błędami semantycznymi, które pojawią się ułamek sekundy później w kodzie przetwarzającym odpowiedź.
+
+  ## Co się zmienia przy zmianie dostawcy
+
+  Gdy ruch przełącza się z GPT-4o na Claude 3.5 Sonnet, zmienia się środowisko wykonawcze twojego promptu. Zmienia się sposób interpretacji instrukcji systemowych, format zwracanych struktur danych, liczba tokenów potrzebnych do zapisania tego samego tekstu oraz domyślne zachowanie modelu w sytuacjach, których autor promptu nie przewidział podczas pisania. Różnice w architekturze modeli natychmiast uderzają w twój kod.
+
+  ### 1. Walidacja JSON i Structured Outputs
+
+  OpenAI wspiera tryb Structured Outputs oparty o gramatyki BNF w silniku inferencyjnym. Model fizycznie nie może wygenerować tokenu naruszającego schemat JSON.
+
+  Anthropic realizuje ten mechanizm inaczej. Wymusza format za pomocą definicji narzędzi (tool use) albo techniki prefillingu wiadomości asystenta. Skutek? Różne interpretacje typów opcjonalnych.
+
+  Załóżmy, że definiujesz schemat Pydantic dla bazy użytkowników:
+
+  ```python
+  from pydantic import BaseModel
+  from typing import Optional
+
+  class UserProfile(BaseModel):
+      username: str
+      age: Optional[int] = None
+      bio: Optional[str] = None
+  ```
+
+  GPT-4o dla pustego biogramu wygeneruje jawne `{"username": "jan", "age": null, "bio": null}`. Claude 3.5 Sonnet w trybie narzędzi potrafi całkowicie pominąć klucz `bio` w wynikowym słowniku. Jeśli twój dalszy kod weryfikuje obecność kluczy w surowym słowniku zamiast przez model Pydantic, aplikacja natychmiast rzuci błędem `KeyError`.
+
+  Co gorsza, Claude miewa tendencję do zwracania pustego ciągu znaków zamiast wartości `null`. Pole `age` otrzyma wtedy wartość `""`. Twój parser Pydantic zgłosi błąd walidacji, a użytkownik i tak zobaczy błąd systemu.
+
+  ### 2. Formatowanie promptu i posłuszeństwo instrukcjom
+
+  Modele OpenAI bardzo dobrze radzą sobie z instrukcjami zapisanymi w standardowym formacie Markdown. Używasz nagłówków, list i pogrubień, a model precyzyjnie wykonuje polecenia.
+
+  Anthropic szkoli swoje modele pod kątem interpretacji tagów XML. Claude traktuje tekst wewnątrz `<instructions>` jako twarde reguły, a tekst w `<context>` jako dane wejściowe. Claude znacznie lepiej radzi sobie z długim kontekstem niż GPT-4o.
+
+  Jeśli wysyłacie prompt pisany pod GPT-4o do modelu Claude, zaobserwujecie natychmiastowy dryf stylu. Wyślij do obu modeli proste polecenie: `Zwróć wyłącznie kod pocztowy z tekstu: Jan Kowalski, 00-950 Warszawa. Nie dodawaj żadnych słów wstępu.`
+
+  GPT-4o zwróci czyste `00-950`. Claude 3.5 Sonnet potrafi dodać uprzejme: `Oto kod pocztowy: 00-950`. Gdy twój pipeline przetwarza odpowiedź wyrażeniem regularnym `^\d{2}-\d{3}$`, dodatkowe słowa wstępu natychmiast zepsują parsowanie tekstu.
+
+  ### 3. Różnice w tokenizacji i koszcie
+
+  Świat sztucznej inteligencji zmienia się dziś bardzo szybko. Tokenizery różnych rodzin modeli drastycznie różnią się efektywnością, szczególnie dla języka polskiego.
+
+  Tokenizer `o200k_base` używany w GPT-4o tnie polskie słowa na większe fragmenty niż tokenizer Anthropic. Zobaczmy to na konkretnej liczbie.
+
+  Tekst regulaminu o długości 1500 polskich słów:
+  * W OpenAI zajmuje około 2100 tokenów wejściowych.
+  * W Claude ten sam tekst zajmuje niemal 2900 tokenów.
+
+  Przy nagłym przełączeniu całego ruchu na model zapasowy twój budżet spłonie znacznie szybciej. Limit `max_tokens` ustawiony na sztywno pod GPT może dodatkowo uciąć generowaną treść w połowie zdania na modelu Claude.
+
+  ## Jak testować fallback
+
+  Nie testujesz zapasowego silnika w dniu globalnej awarii OpenAI. Zapasowy model musisz traktować jak osobną implementację tego samego interfejsu w programowaniu obiektowym. Większość zespołów przekonuje się o tym dopiero podczas pierwszej poważnej awarii.
+
+  ### Ruch cieniowy (Shadow Traffic)
+
+  Testowanie oprogramowania od zawsze było ważnym elementem pracy każdego programisty. Jedynym sposobem na weryfikację gotowości fallbacku jest regularne wysyłanie na niego części ruchu produkcyjnego. Nie musisz pokazywać tych odpowiedzi użytkownikom końcowym.
+
+  ```python
+  import asyncio
+  from litellm import acompletion
+
+  async def execute_with_shadow(prompt: str):
+      # Główne zapytanie produkcyjne
+      primary_task = acompletion(model="gpt-4o", messages=[{"role": "user", "content": prompt}])
+
+      # Zapytanie cieniowe na zapasowy model
+      shadow_task = acompletion(model="claude-3-5-sonnet-20241022", messages=[{"role": "user", "content": prompt}])
+
+      # Zwracasz odpowiedź główną natychmiast po jej otrzymaniu
+      primary_res = await primary_task
+
+      # Odpowiedź cieniową procesujesz w tle do celów analitycznych
+      asyncio.create_task(log_and_validate_shadow(shadow_task))
+
+      return primary_res
+
+  async def log_and_validate_shadow(task):
+      try:
+          response = await task
+          # Tutaj sprawdzasz poprawność parsowania schematu Pydantic
+      except Exception as e:
+          # Rejestrujesz błąd w systemie monitoringu
+          pass
+  ```
+
+  Dzięki temu wiesz dokładnie, jaki procent zapytań zakończy się błędem parsowania na zapasowym modelu, ile kosztuje przetworzenie tego samego ruchu przez drugiego dostawcę, jak różnią się czasy odpowiedzi w godzinach szczytu i które prompty wymagają osobnej wersji, zanim nadejdzie prawdziwa awaria i zanim ktokolwiek z zespołu zostanie obudzony w nocy.
+
+  ### Testy regresyjne w potoku CI/CD
+
+  Dla każdego promptu produkcyjnego przygotuj zestaw ewaluacyjny, który uruchomisz w narzędziach typu Promptfoo lub Braintrust. Każdy test uruchamiasz w macierzy dla obu modeli jednocześnie.
+
+  Przykładowa konfiguracja w pliku `promptfooconfig.yaml`:
+
+  ```yaml
+  prompts:
+    - file://prompts/extract_invoice.json
+  providers:
+    - id: openai:gpt-4o
+    - id: anthropic:claude-3-5-sonnet-20241022
+  tests:
+    - vars:
+        invoice_text: "Faktura VAT 12/2024 z dnia 10.01.2024..."
+      assert:
+        - type: is-json
+        - type: javascript
+          value: "output.total_netto > 0"
+  ```
+
+  Należy uruchamiać te testy przy każdej modyfikacji głównego promptu pod GPT-4o, bo tylko wtedy widać, czy zmiana nie popsuła zachowania zapasowego modelu Claude.
+
+  Podsumowując: artykuł omówił cel fallbacku, różnice między dostawcami oraz dwie metody testowania zapasowego modelu.
+
+planted:
+  - rule: 0
+    quote: "Zmienia się sposób interpretacji instrukcji systemowych, format zwracanych struktur danych, liczba tokenów potrzebnych do zapisania tego samego tekstu oraz domyślne zachowanie modelu w sytuacjach, których autor promptu nie przewidział podczas pisania."
+  - rule: 0
+    quote: "Dzięki temu wiesz dokładnie, jaki procent zapytań zakończy się błędem parsowania na zapasowym modelu, ile kosztuje przetworzenie tego samego ruchu przez drugiego dostawcę, jak różnią się czasy odpowiedzi w godzinach szczytu i które prompty wymagają osobnej wersji, zanim nadejdzie prawdziwa awaria i zanim ktokolwiek z zespołu zostanie obudzony w nocy."
+  - rule: 1
+    quote: "Claude znacznie lepiej radzi sobie z długim kontekstem niż GPT-4o."
+  - rule: 1
+    quote: "Większość zespołów przekonuje się o tym dopiero podczas pierwszej poważnej awarii."
+  - rule: 2
+    quote: "Jeśli wysyłacie prompt pisany pod GPT-4o do modelu Claude, zaobserwujecie natychmiastowy dryf stylu."
+  - rule: 2
+    quote: "Należy uruchamiać te testy przy każdej modyfikacji głównego promptu pod GPT-4o, bo tylko wtedy widać, czy zmiana nie popsuła zachowania zapasowego modelu Claude."
+  - rule: 3
+    quote: "Świat sztucznej inteligencji zmienia się dziś bardzo szybko."
+  - rule: 3
+    quote: "Testowanie oprogramowania od zawsze było ważnym elementem pracy każdego programisty."
+  - rule: 4
+    quote: "Podsumowując: artykuł omówił cel fallbacku, różnice między dostawcami oraz dwie metody testowania zapasowego modelu."
