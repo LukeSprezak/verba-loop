@@ -21,6 +21,8 @@ from verba_loop.prompt_loader import load_prompt
 APPROVAL_THRESHOLD = 8
 MAX_REVISIONS = 3
 MIN_WORDS, MAX_WORDS = 800, 1_500
+# Mid-range target: Claude treats the lower bound as the goal and undershoots it.
+TARGET_WORDS = (MIN_WORDS + MAX_WORDS) // 2
 
 SERDE = JsonPlusSerializer(
     allowed_msgpack_modules=[
@@ -130,6 +132,8 @@ def write_draft(state: BlogState) -> dict:
             extra_notes=state["extra_notes"],
             min_words=MIN_WORDS,
             max_words=MAX_WORDS,
+            target_words=TARGET_WORDS,
+            words_per_section=TARGET_WORDS // len(state["topic"].outline),
         )
     )
     return {"draft": str(message.text)}

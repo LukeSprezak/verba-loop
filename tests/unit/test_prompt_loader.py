@@ -5,7 +5,7 @@ from jinja2 import UndefinedError
 from pydantic import ValidationError
 
 from verba_loop import prompt_loader
-from verba_loop.graph import MAX_WORDS, MIN_WORDS, CritiqueResult, Issue, Topic
+from verba_loop.graph import MAX_WORDS, MIN_WORDS, TARGET_WORDS, CritiqueResult, Issue, Topic
 from verba_loop.profile import AuthorProfile
 from verba_loop.prompt_loader import PROMPTS_DIR, load_prompt
 
@@ -48,13 +48,21 @@ def test_unknown_yaml_key_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 @pytest.mark.parametrize("extra_notes", [None, "dodaj przykład"])
 def test_writer_render_is_clean(profile: AuthorProfile, topic: Topic, extra_notes: str | None) -> None:
     system, user = (m.content for m in load_prompt("writer").render(
-        profile=profile, topic=topic, extra_notes=extra_notes, min_words=MIN_WORDS, max_words=MAX_WORDS
+        profile=profile,
+        topic=topic,
+        extra_notes=extra_notes,
+        min_words=MIN_WORDS,
+        max_words=MAX_WORDS,
+        target_words=TARGET_WORDS,
+        words_per_section=TARGET_WORDS // len(topic.outline),
     ))
     assert isinstance(system, str) and isinstance(user, str)
     assert_clean(system)
     assert_clean(user)
     for item in [profile.tone_of_voice, *profile.style_rules, *profile.banned_phrases, *profile.sample_excerpts]:
         assert item in system
+    assert f"około {TARGET_WORDS} słów" in system
+    assert f"około {TARGET_WORDS // len(topic.outline)} na każdą sekcję" in system
     for h2 in topic.outline:
         assert f"## {h2}\n" in user
     if extra_notes:

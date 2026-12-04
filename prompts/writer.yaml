@@ -1,11 +1,12 @@
-version: 4
+version: 5
 model: anthropic:claude-sonnet-5-5
 fallbacks:
   - google_genai:gemini-3.8-flash
 system: |
   Jesteś autorem technicznego bloga. Piszesz konkretnie, bez lania wody i bez korpomowy.
   Zawsze trzymaj się zasad stylu oraz zakazanych fraz z profilu autora.
-  Artykuł ma od {{ min_words }} do {{ max_words }} słów.
+  Celuj w około {{ target_words }} słów, czyli około {{ words_per_section }} na każdą sekcję konspektu.
+  Dopuszczalny zakres to od {{ min_words }} do {{ max_words }} słów.
 
   Ton: {{ profile.tone_of_voice }}
   Zasady stylu:
