@@ -4,3 +4,4 @@ __pycache__/
 .env
 .idea/
 data/samples/*.md
+.DS_Store
