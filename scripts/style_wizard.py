@@ -1,9 +1,11 @@
 import os
+import sys
 
 import psycopg
 from langfuse.langchain import CallbackHandler
 
 from verba_loop.i18n import t
+from verba_loop.llm import FallbackMonitor
 from verba_loop.profile import Answer, AuthorProfile, load_answers, save_profile
 from verba_loop.wizard import WizardQuestion, compose_style, load_wizard, write_excerpts
 
@@ -40,8 +42,12 @@ def main() -> None:
         previous = load_answers(conn) or {}
     answers = {question.id: ask(question, previous.get(question.id)) for question in wizard.questions}
     style = compose_style(wizard, answers)
-    profile = AuthorProfile(**style.model_dump(), sample_excerpts=write_excerpts(style, {"callbacks": [CallbackHandler()], "metadata": {"langfuse_tags": ["profile"]}}))
+    monitor = FallbackMonitor()
+    excerpts = write_excerpts(style, {"callbacks": [CallbackHandler(), monitor], "metadata": {"langfuse_tags": ["profile"]}})
+    profile = AuthorProfile(**style.model_dump(), sample_excerpts=excerpts)
     print(profile.model_dump_json(indent=2))
+    for event in monitor.events:
+        print(t("cli.fallback_used", prompt=event.prompt, version=event.prompt_version, cause=event.cause), file=sys.stderr)
     if input(t("wizard.confirm")).strip().lower() != t("wizard.yes"):
         return
     with psycopg.connect(url) as conn:
