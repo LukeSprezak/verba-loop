@@ -73,6 +73,9 @@ def article(words: int, headings: list[str]) -> str:
         (article(MIN_WORDS - 1, ["A", "B"]), [f"{MIN_WORDS - 1} słów"]),
         (article(MAX_WORDS + 1, ["A", "B"]), [f"{MAX_WORDS + 1} słów"]),
         (article(MIN_WORDS, ["A"]), ["## B"]),
+        (article(MIN_WORDS, ["A", "B", "C"]), ["## C"]),
+        (article(MIN_WORDS, ["B", "A"]), ["A → B"]),
+        (article(MIN_WORDS, ["A", "B"]) + "\n```python\n## komentarz\n```\n", []),
     ],
 )
 def test_check_constraints(draft: str, expected_hits: list[str]) -> None:

@@ -99,14 +99,30 @@ def _phrase_pattern(phrase: str) -> str:
     return start + re.escape(phrase) + end
 
 
-def missing_sections(draft: str, outline: list[str]) -> list[str]:
-    return [h2 for h2 in outline if f"## {h2}" not in draft]
+def h2_headings(draft: str) -> list[str]:
+    headings, in_code = [], False
+    for line in draft.splitlines():
+        if line.lstrip().startswith("```"):
+            in_code = not in_code
+        elif not in_code and line.startswith("## "):
+            headings.append(line[3:].strip())
+    return headings
 
 
 def check_constraints(draft: str, outline: list[str]) -> list[str]:
     words = len(draft.split())
     length = [] if MIN_WORDS <= words <= MAX_WORDS else [t("constraint.length", words=words, min=MIN_WORDS, max=MAX_WORDS)]
-    return length + [t("constraint.missing_section", heading=h2) for h2 in missing_sections(draft, outline)]
+    headings = h2_headings(draft)
+    missing = [t("constraint.missing_section", heading=h2) for h2 in outline if h2 not in headings]
+    extra = [t("constraint.extra_section", heading=h2) for h2 in headings if h2 not in outline]
+    # Order and duplicates are only worth reporting once every section is the right one.
+    order = [] if missing or extra or headings == outline else [t("constraint.section_order", outline=" → ".join(outline))]
+    return length + missing + extra + order
+
+
+def quote_in(quote: str, text: str) -> bool:
+    quote = " ".join(quote.split())
+    return bool(quote) and quote in " ".join(text.split())
 
 
 def ideate(state: BlogState) -> dict:
@@ -150,8 +166,10 @@ def review(state: BlogState) -> dict:
         )
     )
     assert isinstance(result, CritiqueResult)
+    # A quote missing from the draft sends the Editor after text that does not exist.
+    issues = [issue for issue in result.issues if quote_in(issue.quote, state["draft"])]
     return {
-        "critique": result,
+        "critique": result.model_copy(update={"issues": issues}),
         "banned_hits": find_banned_phrases(state["draft"], state["profile"].banned_phrases),
         "constraint_hits": check_constraints(state["draft"], state["topic"].outline),
     }

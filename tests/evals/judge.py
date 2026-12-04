@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
+from verba_loop.graph import quote_in
 from verba_loop.i18n import t
 from verba_loop.llm import chat_model
 from verba_loop.profile import AuthorProfile
@@ -58,8 +59,7 @@ def judge_style(profile: AuthorProfile, draft: str, config: RunnableConfig) -> S
 
 
 def score_verdict(verdict: StyleVerdict, draft: str) -> StyleScore:
-    text = _normalize(draft)
-    per_rule = {r.rule: sum(_is_verified(v.quote, text) for v in r.violations) for r in verdict.rules}
+    per_rule = {r.rule: sum(quote_in(v.quote, draft) for v in r.violations) for r in verdict.rules}
     verified = sum(per_rule.values())
     total = sum(len(r.violations) for r in verdict.rules)
     return StyleScore(
@@ -70,8 +70,7 @@ def score_verdict(verdict: StyleVerdict, draft: str) -> StyleScore:
 
 
 def measure_recall(case: SensitivityCase, verdict: StyleVerdict, rules: list[str]) -> Recall:
-    text = _normalize(case.draft)
-    reported = [[v.quote for v in r.violations if _is_verified(v.quote, text)] for r in verdict.rules]
+    reported = [[v.quote for v in r.violations if quote_in(v.quote, case.draft)] for r in verdict.rules]
     planted = [[p.quote for p in case.planted if p.rule == i] for i in range(len(rules))]
     return Recall(
         per_rule={
@@ -85,11 +84,6 @@ def measure_recall(case: SensitivityCase, verdict: StyleVerdict, rules: list[str
 def _overlaps(a: str, b: str) -> bool:
     a, b = _normalize(a), _normalize(b)
     return bool(a and b) and (a in b or b in a)
-
-
-def _is_verified(quote: str, text: str) -> bool:
-    quote = _normalize(quote)
-    return bool(quote) and quote in text
 
 
 def _normalize(text: str) -> str:

@@ -2,7 +2,7 @@
   "tone_of_voice": "Bezpośredni i techniczny, z lekką ironią wobec modnych haseł. Bez marketingowego żargonu.",
   "style_rules": [
     "Pisz zdaniami nie dłuższymi niż 25 słów.",
-    "Każdą tezę popieraj konkretnym przykładem: fragmentem kodu, liczbą albo opisem realnej sytuacji.",
+    "Każdą tezę popieraj kodem, liczbą albo opisem konkretnego scenariusza. Nie podawaj liczb jako wyników pomiarów; liczba może być parametrem scenariusza.",
     "Zwracaj się do czytelnika w drugiej osobie liczby pojedynczej. Formy bezosobowe („należy”, „trzeba”, „warto”) też łamią tę zasadę.",
     "Nie zaczynaj akapitu od ogólnika ani wstępu do wstępu.",
     "Zakończ artykuł jednym konkretnym wnioskiem zamiast streszczenia całości.",

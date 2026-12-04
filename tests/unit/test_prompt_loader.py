@@ -102,12 +102,15 @@ def test_editor_render_lists_issues_and_hits(profile: AuthorProfile, topic: Topi
 @pytest.mark.parametrize("with_previous", [False, True])
 def test_critic_render_previous_critique(profile: AuthorProfile, topic: Topic, with_previous: bool) -> None:
     previous = CritiqueResult(score=6, issues=[Issue(quote="stary cytat", problem="stary problem", suggestion="s")])
-    _, user = (
+    system, user = (
         m.content
         for m in load_prompt("critic").render(
             profile=profile, topic=topic, draft="szkic", previous_critique=previous if with_previous else None
         )
     )
-    assert isinstance(user, str)
+    assert isinstance(system, str) and isinstance(user, str)
+    assert_clean(system)
     assert_clean(user)
+    for h2 in topic.outline:
+        assert f"## {h2}" in system
     assert ("stary cytat" in user and "stary problem" in user) is with_previous
