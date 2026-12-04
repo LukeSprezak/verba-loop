@@ -12,6 +12,7 @@ from verba_loop.graph import (
     Issue,
     check_constraints,
     find_banned_phrases,
+    is_accepted,
     route_after_review,
     split_issues,
 )
@@ -69,6 +70,23 @@ def test_route_after_review(
         },
     )
     assert route_after_review(state) == expected
+
+
+@pytest.mark.parametrize(
+    ("score", "issues", "fact_hits", "expected"),
+    [
+        (9, 1, [], True),
+        (9, 0, ["brak funkcji"], False),
+        (3, 0, [], True),
+    ],
+)
+def test_is_accepted(score: int, issues: int, fact_hits: list[str], expected: bool) -> None:
+    critique = CritiqueResult(score=score, issues=[Issue(quote="q", problem="p", suggestion="s")] * issues)
+    state = cast(
+        BlogState,
+        {"critique": critique, "banned_hits": [], "constraint_hits": [], "fact_hits": fact_hits, "revision": 0},
+    )
+    assert is_accepted(state) is expected
 
 
 @pytest.mark.parametrize(("score", "approved"), [(APPROVAL_THRESHOLD - 1, False), (APPROVAL_THRESHOLD, True)])

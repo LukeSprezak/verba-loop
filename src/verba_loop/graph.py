@@ -269,11 +269,16 @@ def save_version(state: BlogState, runtime: Runtime[Context]) -> dict[str, objec
     return {}
 
 
-def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
-    """End when nothing needs fixing and no check blocks approval, or when the edit limit is reached."""
+def is_accepted(state: BlogState) -> bool:
+    """Whether the reviewed draft needs no fixing and no check blocks its approval."""
     nothing_to_fix = state["critique"].approved or not state["critique"].issues
     blocked = state["banned_hits"] or state["constraint_hits"] or state["fact_hits"]
-    if (nothing_to_fix and not blocked) or state["revision"] >= MAX_REVISIONS:
+    return nothing_to_fix and not blocked
+
+
+def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
+    """End when the draft is accepted or when the edit limit is reached."""
+    if is_accepted(state) or state["revision"] >= MAX_REVISIONS:
         return "__end__"
     return "edit"
 
