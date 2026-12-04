@@ -1,3 +1,5 @@
+"""Interactive style wizard that saves a declared author profile."""
+
 import os
 import sys
 
@@ -11,6 +13,7 @@ from verba_loop.wizard import WizardQuestion, compose_style, load_wizard, write_
 
 
 def ask(question: WizardQuestion, previous: Answer | None) -> Answer:
+    """Ask one question until the input is valid; Enter keeps the previous answer."""
     print(t("wizard.question", text=question.text))
     for number, option in enumerate(question.options, 1):
         print(t("wizard.option", number=number, label=option.label))
@@ -36,6 +39,7 @@ def ask(question: WizardQuestion, previous: Answer | None) -> Answer:
 
 
 def main() -> None:
+    """Ask all questions, preview the profile with excerpts and save it after confirmation."""
     wizard = load_wizard()
     url = os.environ["DATABASE_URL"]
     with psycopg.connect(url) as conn:
@@ -43,11 +47,16 @@ def main() -> None:
     answers = {question.id: ask(question, previous.get(question.id)) for question in wizard.questions}
     style = compose_style(wizard, answers)
     monitor = FallbackMonitor()
-    excerpts = write_excerpts(style, {"callbacks": [CallbackHandler(), monitor], "metadata": {"langfuse_tags": ["profile"]}})
+    excerpts = write_excerpts(
+        style, {"callbacks": [CallbackHandler(), monitor], "metadata": {"langfuse_tags": ["profile"]}}
+    )
     profile = AuthorProfile(**style.model_dump(), sample_excerpts=excerpts)
     print(profile.model_dump_json(indent=2))
     for event in monitor.events:
-        print(t("cli.fallback_used", prompt=event.prompt, version=event.prompt_version, cause=event.cause), file=sys.stderr)
+        print(
+            t("cli.fallback_used", prompt=event.prompt, version=event.prompt_version, cause=event.cause),
+            file=sys.stderr,
+        )
     if input(t("wizard.confirm")).strip().lower() != t("wizard.yes"):
         return
     with psycopg.connect(url) as conn:

@@ -47,15 +47,18 @@ def test_unknown_yaml_key_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.parametrize("extra_notes", [None, "dodaj przykład"])
 def test_writer_render_is_clean(profile: AuthorProfile, topic: Topic, extra_notes: str | None) -> None:
-    system, user = (m.content for m in load_prompt("writer").render(
-        profile=profile,
-        topic=topic,
-        extra_notes=extra_notes,
-        min_words=MIN_WORDS,
-        max_words=MAX_WORDS,
-        target_words=TARGET_WORDS,
-        words_per_section=TARGET_WORDS // len(topic.outline),
-    ))
+    system, user = (
+        m.content
+        for m in load_prompt("writer").render(
+            profile=profile,
+            topic=topic,
+            extra_notes=extra_notes,
+            min_words=MIN_WORDS,
+            max_words=MAX_WORDS,
+            target_words=TARGET_WORDS,
+            words_per_section=TARGET_WORDS // len(topic.outline),
+        )
+    )
     assert isinstance(system, str) and isinstance(user, str)
     assert_clean(system)
     assert_clean(user)

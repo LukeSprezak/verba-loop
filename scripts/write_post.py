@@ -1,3 +1,5 @@
+"""Write a blog post: propose topics, let the user choose one and run the review loop."""
+
 import argparse
 import os
 import sys
@@ -5,6 +7,7 @@ import uuid
 
 import psycopg
 from langfuse.langchain import CallbackHandler
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 from psycopg.rows import dict_row
@@ -16,6 +19,7 @@ from verba_loop.profile import load_profile
 
 
 def ask_choice(proposals: list[Topic]) -> TopicChoice:
+    """Show the proposals and read the chosen number and optional notes."""
     for number, topic in enumerate(proposals, 1):
         print(t("cli.topic", number=number, title=topic.title, angle=topic.angle))
         for h2 in topic.outline:
@@ -30,6 +34,7 @@ def ask_choice(proposals: list[Topic]) -> TopicChoice:
 
 
 def main() -> None:
+    """Start a new thread, or resume one waiting for a topic with --thread, and print the final draft."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--hint")
     parser.add_argument("--thread")
@@ -45,7 +50,7 @@ def main() -> None:
         graph = build_graph(saver)
         thread_id = args.thread or str(uuid.uuid4())
         monitor = FallbackMonitor()
-        cfg = {
+        cfg: RunnableConfig = {
             "configurable": {"thread_id": thread_id},
             "callbacks": [CallbackHandler(), monitor],
             "metadata": {"langfuse_session_id": thread_id},
@@ -60,12 +65,17 @@ def main() -> None:
         else:
             print(t("cli.thread", thread_id=thread_id))
             profile = load_profile(app_conn)
-            proposals = graph.invoke({"profile": profile, "hint": args.hint}, cfg, context=context)["__interrupt__"][0].value
+            start = {"profile": profile, "hint": args.hint}
+            first_run = graph.invoke(start, cfg, context=context)  # type: ignore[call-overload]  # graph input is a partial BlogState
+            proposals = first_run["__interrupt__"][0].value
 
         out = graph.invoke(Command(resume=ask_choice(proposals).model_dump()), cfg, context=context)
     print(out["draft"])
     for event in monitor.events:
-        print(t("cli.fallback_used", prompt=event.prompt, version=event.prompt_version, cause=event.cause), file=sys.stderr)
+        print(
+            t("cli.fallback_used", prompt=event.prompt, version=event.prompt_version, cause=event.cause),
+            file=sys.stderr,
+        )
 
 
 if __name__ == "__main__":

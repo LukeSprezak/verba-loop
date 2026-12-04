@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from langchain_core.runnables import RunnableConfig
 from langfuse import get_client
 from langfuse.langchain import CallbackHandler
 
@@ -21,7 +22,7 @@ def test_judge_finds_planted_violations(profile: AuthorProfile) -> None:
     )
     judge_version = load_prompt("judge").version
     session_id = f"judge-sensitivity-{uuid.uuid4()}"
-    cfg = {
+    cfg: RunnableConfig = {
         "callbacks": [CallbackHandler()],
         "metadata": {"langfuse_session_id": session_id, "langfuse_tags": ["eval", f"judge-v{judge_version}"]},
     }

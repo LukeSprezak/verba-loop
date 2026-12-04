@@ -1,3 +1,5 @@
+"""Style wizard: questions with predefined answers mapped to an author style."""
+
 from pathlib import Path
 from typing import Literal
 
@@ -14,6 +16,8 @@ WIZARD_PATH = Path(__file__).resolve().parents[2] / "locales" / "wizard" / f"{LO
 
 
 class WizardOption(BaseModel):
+    """One answer option and the tone, rules and banned phrases it contributes."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: str
@@ -24,6 +28,8 @@ class WizardOption(BaseModel):
 
 
 class WizardQuestion(BaseModel):
+    """One question; `custom_target` says where a free-text answer goes."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: str
@@ -34,20 +40,31 @@ class WizardQuestion(BaseModel):
 
 
 class Wizard(BaseModel):
+    """All wizard questions in the order they are asked."""
+
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     questions: list[WizardQuestion]
 
 
 class Excerpts(BaseModel):
+    """Structured output of the excerpts prompt."""
+
     paragraphs: list[str] = Field(min_length=2, max_length=2, description=t("schema.excerpts.paragraphs"))
 
 
 def load_wizard() -> Wizard:
+    """Load the wizard definition for the current locale."""
     return Wizard.model_validate(yaml.safe_load(WIZARD_PATH.read_text(encoding="utf-8")))
 
 
 def compose_style(wizard: Wizard, answers: dict[str, Answer]) -> StyleAnalysis:
+    """Merge the chosen options and free-text answers into a style, without duplicate rules or phrases.
+
+    Args:
+        wizard: Questions and their options.
+        answers: Answer for every question, keyed by question id.
+    """
     tone: list[str] = []
     rules: list[str] = []
     banned: list[str] = []
@@ -75,6 +92,7 @@ def compose_style(wizard: Wizard, answers: dict[str, Answer]) -> StyleAnalysis:
 
 
 def write_excerpts(style: StyleAnalysis, config: RunnableConfig) -> list[str]:
+    """Ask the model for two paragraphs that follow every rule of `style`."""
     spec = load_prompt("excerpts")
     result = chat_model(spec, Excerpts).invoke(spec.render(style=style), config)
     assert isinstance(result, Excerpts)

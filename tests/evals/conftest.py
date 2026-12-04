@@ -2,10 +2,12 @@ import os
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 import psycopg
 import pytest
 import yaml
+from langchain_core.runnables import RunnableConfig
 from langfuse import get_client
 from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -35,7 +37,9 @@ class EvalRun:
     fallbacks: list[FallbackEvent]
 
 
-CASES = [EvalCase.model_validate(case) for case in yaml.safe_load((EVALS_DIR / "cases.yaml").read_text(encoding="utf-8"))]
+CASES = [
+    EvalCase.model_validate(case) for case in yaml.safe_load((EVALS_DIR / "cases.yaml").read_text(encoding="utf-8"))
+]
 
 
 def report_scores(thread_id: str, run: EvalRun, metadata: dict[str, object]) -> None:
@@ -70,7 +74,7 @@ def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
     url = os.environ["DATABASE_URL"]
     thread_id = f"eval-{case.id}-{uuid.uuid4()}"
     monitor = FallbackMonitor()
-    cfg = {
+    cfg: RunnableConfig = {
         "configurable": {"thread_id": thread_id},
         "callbacks": [CallbackHandler(), monitor],
         "metadata": {
@@ -95,7 +99,7 @@ def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
             {"profile": profile, "hint": None, "topic": case.topic, "extra_notes": case.extra_notes},
             as_node="select_topic",
         )
-        state = graph.invoke(None, cfg, context=Context(conn=app_conn))
+        state = cast(BlogState, graph.invoke(None, cfg, context=Context(conn=app_conn)))
     verdict = judge_style(profile, state["draft"], cfg)
     run = EvalRun(state=state, verdict=verdict, score=score_verdict(verdict, state["draft"]), fallbacks=monitor.events)
     report_scores(thread_id, run, {"case_id": case.id, **versions})

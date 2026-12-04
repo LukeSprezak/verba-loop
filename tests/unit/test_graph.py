@@ -81,5 +81,5 @@ def article(words: int, headings: list[str]) -> str:
 def test_check_constraints(draft: str, expected_hits: list[str]) -> None:
     hits = check_constraints(draft, ["A", "B"])
     assert len(hits) == len(expected_hits)
-    for hit, fragment in zip(hits, expected_hits):
+    for hit, fragment in zip(hits, expected_hits, strict=True):
         assert fragment in hit

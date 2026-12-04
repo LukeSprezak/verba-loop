@@ -1,3 +1,5 @@
+"""Blog writing graph: ideation, topic choice by a human, drafting and the critic-editor loop."""
+
 import operator
 import re
 from dataclasses import dataclass
@@ -7,7 +9,7 @@ import psycopg
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
-from langgraph.graph import END, START, StateGraph
+from langgraph.graph import START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import interrupt
@@ -35,6 +37,8 @@ SERDE = JsonPlusSerializer(
 
 
 class Topic(BaseModel):
+    """Article idea with a fixed outline of H2 headings."""
+
     model_config = ConfigDict(frozen=True)
 
     title: str = Field(description=t("schema.topic.title"))
@@ -43,15 +47,21 @@ class Topic(BaseModel):
 
 
 class TopicProposals(BaseModel):
+    """Structured output of the ideator prompt."""
+
     topics: list[Topic] = Field(min_length=3, max_length=5)
 
 
 class TopicChoice(BaseModel):
+    """Human answer to the topic interrupt: index into the proposals and optional notes."""
+
     index: int
     extra_notes: str | None
 
 
 class Issue(BaseModel):
+    """One critic remark tied to a quote from the draft."""
+
     model_config = ConfigDict(frozen=True)
 
     quote: str = Field(description=t("schema.issue.quote"))
@@ -60,6 +70,8 @@ class Issue(BaseModel):
 
 
 class CritiqueResult(BaseModel):
+    """Critic verdict on a draft version."""
+
     model_config = ConfigDict(frozen=True)
 
     score: int = Field(ge=1, le=10, description=t("schema.critique.score", threshold=APPROVAL_THRESHOLD))
@@ -67,15 +79,20 @@ class CritiqueResult(BaseModel):
 
     @property
     def approved(self) -> bool:
+        """Whether the score reaches the approval threshold."""
         return self.score >= APPROVAL_THRESHOLD
 
 
 @dataclass(frozen=True)
 class Context:
+    """Run-scoped dependencies for graph nodes."""
+
     conn: psycopg.Connection
 
 
 class BlogState(TypedDict):
+    """Graph state; `revision` counts edits and is summed across node updates."""
+
     profile: AuthorProfile
     hint: str | None
     proposals: list[Topic]
@@ -89,6 +106,7 @@ class BlogState(TypedDict):
 
 
 def find_banned_phrases(text: str, phrases: list[str]) -> list[str]:
+    """Return the phrases that occur in `text` as whole words, ignoring case."""
     return [p for p in phrases if re.search(_phrase_pattern(p), text, re.IGNORECASE)]
 
 
@@ -100,6 +118,7 @@ def _phrase_pattern(phrase: str) -> str:
 
 
 def h2_headings(draft: str) -> list[str]:
+    """Return the H2 headings of a Markdown draft in order, skipping fenced code blocks."""
     headings, in_code = [], False
     for line in draft.splitlines():
         if line.lstrip().startswith("```"):
@@ -110,36 +129,43 @@ def h2_headings(draft: str) -> list[str]:
 
 
 def check_constraints(draft: str, outline: list[str]) -> list[str]:
+    """Return messages for every violated length or outline requirement; empty when the draft meets them."""
     words = len(draft.split())
-    length = [] if MIN_WORDS <= words <= MAX_WORDS else [t("constraint.length", words=words, min=MIN_WORDS, max=MAX_WORDS)]
+    length = (
+        [] if MIN_WORDS <= words <= MAX_WORDS else [t("constraint.length", words=words, min=MIN_WORDS, max=MAX_WORDS)]
+    )
     headings = h2_headings(draft)
     missing = [t("constraint.missing_section", heading=h2) for h2 in outline if h2 not in headings]
     extra = [t("constraint.extra_section", heading=h2) for h2 in headings if h2 not in outline]
     # Order and duplicates are only worth reporting once every section is the right one.
-    order = [] if missing or extra or headings == outline else [t("constraint.section_order", outline=" → ".join(outline))]
+    order = (
+        [] if missing or extra or headings == outline else [t("constraint.section_order", outline=" → ".join(outline))]
+    )
     return length + missing + extra + order
 
 
 def quote_in(quote: str, text: str) -> bool:
+    """Whether a non-empty `quote` occurs in `text`, ignoring differences in whitespace."""
     quote = " ".join(quote.split())
     return bool(quote) and quote in " ".join(text.split())
 
 
-def ideate(state: BlogState) -> dict:
+def ideate(state: BlogState) -> dict[str, object]:
+    """Propose topics for the author profile and the optional hint."""
     spec = load_prompt("ideator")
-    result = chat_model(spec, TopicProposals).invoke(
-        spec.render(profile=state["profile"], hint=state["hint"])
-    )
+    result = chat_model(spec, TopicProposals).invoke(spec.render(profile=state["profile"], hint=state["hint"]))
     assert isinstance(result, TopicProposals)
     return {"proposals": result.topics}
 
 
-def select_topic(state: BlogState) -> dict:
+def select_topic(state: BlogState) -> dict[str, object]:
+    """Pause the graph until a human picks one of the proposals."""
     choice = TopicChoice.model_validate(interrupt(state["proposals"]))
     return {"topic": state["proposals"][choice.index], "extra_notes": choice.extra_notes}
 
 
-def write_draft(state: BlogState) -> dict:
+def write_draft(state: BlogState) -> dict[str, object]:
+    """Write the first draft of the chosen topic."""
     spec = load_prompt("writer")
     message = chat_model(spec).invoke(
         spec.render(
@@ -155,7 +181,8 @@ def write_draft(state: BlogState) -> dict:
     return {"draft": str(message.text)}
 
 
-def review(state: BlogState) -> dict:
+def review(state: BlogState) -> dict[str, object]:
+    """Critique the draft and run the deterministic checks; drop critic issues quoting text absent from the draft."""
     spec = load_prompt("critic")
     result = chat_model(spec, CritiqueResult).invoke(
         spec.render(
@@ -175,7 +202,8 @@ def review(state: BlogState) -> dict:
     }
 
 
-def edit(state: BlogState) -> dict:
+def edit(state: BlogState) -> dict[str, object]:
+    """Revise the draft according to the critique and the failed checks."""
     spec = load_prompt("editor")
     message = chat_model(spec).invoke(
         spec.render(
@@ -190,7 +218,8 @@ def edit(state: BlogState) -> dict:
     return {"draft": str(message.text), "revision": 1}
 
 
-def save_version(state: BlogState, config: RunnableConfig, runtime: Runtime[Context]) -> dict:
+def save_version(state: BlogState, config: RunnableConfig, runtime: Runtime[Context]) -> dict[str, object]:
+    """Store the reviewed draft version with its critique and check results."""
     runtime.context.conn.execute(
         """
         INSERT INTO drafts (thread_id, version, content, critique, banned_hits, constraint_hits)
@@ -212,16 +241,18 @@ def save_version(state: BlogState, config: RunnableConfig, runtime: Runtime[Cont
 
 
 def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
+    """End when nothing needs fixing and no check blocks approval, or when the edit limit is reached."""
     nothing_to_fix = state["critique"].approved or not state["critique"].issues
     blocked = state["banned_hits"] or state["constraint_hits"]
     if (nothing_to_fix and not blocked) or state["revision"] >= MAX_REVISIONS:
-        return END
+        return "__end__"
     return "edit"
 
 
-def build_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
+def build_graph(checkpointer: BaseCheckpointSaver[str]) -> CompiledStateGraph[BlogState, Context, BlogState, BlogState]:
+    """Compile the graph; `checkpointer` persists state so a thread can resume after the topic interrupt."""
     builder = StateGraph(BlogState, context_schema=Context)
-    builder.add_sequence([ideate, select_topic, write_draft, review, save_version])
+    builder.add_sequence([ideate, select_topic, write_draft, review, save_version])  # type: ignore[arg-type]  # no stub protocol for (state, config, runtime) nodes, which LangGraph accepts at runtime
     builder.add_node(edit)
     builder.add_edge(START, "ideate")
     builder.add_conditional_edges("save_version", route_after_review)

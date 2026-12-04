@@ -1,6 +1,7 @@
 from typing import Any
 
 import pytest
+from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage
@@ -16,13 +17,13 @@ def fail(_: object) -> object:
     raise ValueError("boom")
 
 
-def wrapped(primary: Runnable, fallback: Runnable) -> Runnable:
+def wrapped(primary: Runnable[Any, Any], fallback: Runnable[Any, Any]) -> Runnable[Any, Any]:
     return primary.with_fallbacks([fallback.with_config(tags=[FALLBACK_TAG])]).with_config(
         metadata={"prompt": "critic", "prompt_version": 3}
     )
 
 
-def run(runnable: Runnable) -> list[FallbackEvent]:
+def run(runnable: Runnable[Any, Any]) -> list[FallbackEvent]:
     monitor = FallbackMonitor()
     runnable.invoke("wejście", {"callbacks": [monitor]})
     return monitor.events
@@ -48,7 +49,13 @@ class BrokenChatModel(BaseChatModel):
     def _llm_type(self) -> str:
         return "broken"
 
-    def _generate(self, messages: list[BaseMessage], stop: list[str] | None = None, **kwargs: Any) -> ChatResult:
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
         raise ValueError("`temperature` is not supported")
 
 
@@ -60,6 +67,4 @@ def test_chat_model_error_becomes_cause(monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(llm, "init_chat_model", fake_init)
     spec = load_prompt("smoke")
-    assert run(chat_model(spec)) == [
-        FallbackEvent("smoke", spec.version, "ValueError: `temperature` is not supported")
-    ]
+    assert run(chat_model(spec)) == [FallbackEvent("smoke", spec.version, "ValueError: `temperature` is not supported")]
