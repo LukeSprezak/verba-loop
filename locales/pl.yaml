@@ -53,3 +53,7 @@ fact.python_symbol: "Symbol Pythona {identifier} nie istnieje w zainstalowanej w
 fact.sql_function: "Funkcja {identifier} nie istnieje w PostgreSQL. Fragment: „{quote}”"
 run.failed: "Przebieg wątku {thread_id} przerwał się błędem"
 api.thread_not_found: "Nie ma wątku {thread_id}"
+api.already_running: "Wątek {thread_id} już pracuje"
+api.not_waiting: "Wątek {thread_id} nie czeka na wybór tematu"
+api.not_stalled: "Wątek {thread_id} nie jest zawieszony"
+api.topic_out_of_range: "Nie ma tematu numer {index}; propozycji jest {count}"

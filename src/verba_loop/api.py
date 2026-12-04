@@ -1,6 +1,7 @@
 """HTTP API of the panel: watch graph threads and start new ones."""
 
 import os
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -8,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph.state import CompiledStateGraph
@@ -15,13 +17,22 @@ from langgraph.types import StateSnapshot
 import psycopg
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from verba_loop.graph import SERDE, BlogInput, BlogState, Context, Topic, build_graph, is_accepted
+from verba_loop.graph import SERDE, BlogInput, BlogState, Context, Topic, TopicChoice, build_graph, is_accepted
 from verba_loop.i18n import t
 from verba_loop.progress import CheckpointView, ThreadStatus, TimelineStep, build_timeline, derive_status, from_snapshot
-from verba_loop.runner import RunManager
-from verba_loop.threads import DraftVersion, Origin, ThreadRow, get_thread, list_threads, load_versions
+from verba_loop.profile import load_profile
+from verba_loop.runner import RunConflictError, RunManager
+from verba_loop.threads import (
+    DraftVersion,
+    Origin,
+    ThreadRow,
+    get_thread,
+    list_threads,
+    load_versions,
+    register_thread,
+)
 
 
 @dataclass(frozen=True)
@@ -145,6 +156,75 @@ def get_thread_detail(thread_id: str, svc: Annotated[Services, Depends(services)
         versions=versions,
         langfuse_url=_langfuse_url(thread_id),
     )
+
+
+class StartRequest(BaseModel):
+    """A new article; the hint steers the ideator."""
+
+    hint: str | None = None
+
+
+class StartResponse(BaseModel):
+    """The id of the thread that was started."""
+
+    thread_id: str
+
+
+class ChoiceRequest(BaseModel):
+    """The author's topic choice: index into the proposals and optional notes for the writer."""
+
+    index: int = Field(ge=0)
+    extra_notes: str | None = None
+
+
+@app.exception_handler(RunConflictError)
+def run_conflict(request: Request, error: RunConflictError) -> JSONResponse:
+    """Answer 409 when the thread is already being run."""
+    return JSONResponse(status_code=409, content={"detail": t("api.already_running", thread_id=str(error))})
+
+
+@app.post("/api/threads", status_code=202)
+def start_thread(body: StartRequest, svc: Annotated[Services, Depends(services)]) -> StartResponse:
+    """Register a new panel thread and run the ideator in the background."""
+    thread_id = str(uuid.uuid4())
+    with svc.app_pool.connection() as conn:
+        # Load first, so a missing profile leaves no thread on the list.
+        profile = load_profile(conn)
+        register_thread(conn, thread_id, "panel", body.hint)
+    svc.runs.start(thread_id, {"profile": profile, "hint": body.hint})
+    return StartResponse(thread_id=thread_id)
+
+
+@app.post("/api/threads/{thread_id}/choice", status_code=202)
+def choose_topic(thread_id: str, body: ChoiceRequest, svc: Annotated[Services, Depends(services)]) -> None:
+    """Resume a thread waiting for a topic with the author's choice.
+
+    Raises:
+        HTTPException: 404 for an unknown thread, 409 when it does not wait for a topic,
+            422 when the index is past the proposals.
+    """
+    with svc.app_pool.connection() as conn:
+        thread = _registered(conn, thread_id)
+    latest = _latest(svc.graph.get_state(_config(thread_id)))
+    if _status(thread, latest, svc) != "waiting_for_topic":
+        raise HTTPException(status_code=409, detail=t("api.not_waiting", thread_id=thread_id))
+    if body.index >= (count := len(_values(latest)["proposals"])):
+        raise HTTPException(status_code=422, detail=t("api.topic_out_of_range", index=body.index, count=count))
+    svc.runs.choose(thread_id, TopicChoice(index=body.index, extra_notes=body.extra_notes))
+
+
+@app.post("/api/threads/{thread_id}/resume", status_code=202)
+def resume_thread(thread_id: str, svc: Annotated[Services, Depends(services)]) -> None:
+    """Continue a stalled thread from its last checkpoint.
+
+    Raises:
+        HTTPException: 404 for an unknown thread, 409 when it is not stalled.
+    """
+    with svc.app_pool.connection() as conn:
+        thread = _registered(conn, thread_id)
+    if _status(thread, _latest(svc.graph.get_state(_config(thread_id))), svc) != "stalled":
+        raise HTTPException(status_code=409, detail=t("api.not_stalled", thread_id=thread_id))
+    svc.runs.resume(thread_id)
 
 
 def _registered(conn: psycopg.Connection, thread_id: str) -> ThreadRow:
