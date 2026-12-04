@@ -35,6 +35,8 @@ export interface TimelineStep {
   node: string
   started_at: string
   finished_at: string | null
+  // draft version the step wrote or checked; null before the first draft
+  version: number | null
 }
 
 export interface ThreadSummary {

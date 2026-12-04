@@ -11,3 +11,9 @@ export function t(key: string, vars: Record<string, string | number> = {}): stri
     name in vars ? String(vars[name]) : placeholder,
   )
 }
+
+const plural = new Intl.PluralRules('pl')
+
+export function tn(key: string, count: number, vars: Record<string, string | number> = {}): string {
+  return t(`${key}.${plural.select(count)}`, { count, ...vars })
+}

@@ -1,5 +1,6 @@
 """Thread progress read from LangGraph checkpoints: the timeline of agent steps and the thread status."""
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -12,6 +13,8 @@ ThreadStatus = Literal["waiting_for_topic", "running", "stalled", "approved", "r
 
 STALL_AFTER = timedelta(minutes=5)
 _HIDDEN_NODES = frozenset({"__start__", "save_version"})
+# The n-th run of a node concerns draft version n + offset: the writer makes v1, the n-th edit makes v(n+1).
+_VERSION_OFFSET = {"write_draft": 0, "fact_check": 0, "review": 0, "edit": 1}
 
 
 @dataclass(frozen=True)
@@ -25,11 +28,15 @@ class CheckpointView:
 
 @dataclass(frozen=True)
 class TimelineStep:
-    """One node run; `finished_at` is None while it runs or waits for the author."""
+    """One node run; `finished_at` is None while it runs or waits for the author.
+
+    `version` is the draft version the step wrote or checked, None for steps before the first draft.
+    """
 
     node: str
     started_at: datetime
     finished_at: datetime | None
+    version: int | None
 
 
 def from_snapshot(snapshot: StateSnapshot) -> CheckpointView:
@@ -49,14 +56,23 @@ def build_timeline(checkpoints: Sequence[CheckpointView]) -> list[TimelineStep]:
     The node a checkpoint schedules runs until the next checkpoint is written; the last checkpoint's
     node is still running. Technical nodes are left out.
     """
-    closed = [
-        TimelineStep(node=current.next[0], started_at=current.created_at, finished_at=following.created_at)
+    spans: list[tuple[str, datetime, datetime | None]] = [
+        (current.next[0], current.created_at, following.created_at)
         for current, following in pairwise(checkpoints)
         if current.next
     ]
-    last = checkpoints[-1]
-    running = [TimelineStep(node=last.next[0], started_at=last.created_at, finished_at=None)] if last.next else []
-    return [step for step in closed + running if step.node not in _HIDDEN_NODES]
+    if (last := checkpoints[-1]).next:
+        spans.append((last.next[0], last.created_at, None))
+    runs: Counter[str] = Counter()
+    timeline = []
+    for node, started_at, finished_at in spans:
+        if node in _HIDDEN_NODES:
+            continue
+        runs[node] += 1
+        offset = _VERSION_OFFSET.get(node)
+        version = None if offset is None else runs[node] + offset
+        timeline.append(TimelineStep(node=node, started_at=started_at, finished_at=finished_at, version=version))
+    return timeline
 
 
 def derive_status(last: CheckpointView, *, executing: bool, accepted: bool, now: datetime) -> ThreadStatus:

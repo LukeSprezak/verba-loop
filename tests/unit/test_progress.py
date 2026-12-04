@@ -31,9 +31,9 @@ def test_timeline_pairs_next_with_following_checkpoint() -> None:
     timeline = build_timeline(views(("ideate",), ("select_topic",), ("write_draft",)))
 
     assert timeline == [
-        TimelineStep(node="ideate", started_at=minute(0), finished_at=minute(1)),
-        TimelineStep(node="select_topic", started_at=minute(1), finished_at=minute(2)),
-        TimelineStep(node="write_draft", started_at=minute(2), finished_at=None),
+        TimelineStep(node="ideate", started_at=minute(0), finished_at=minute(1), version=None),
+        TimelineStep(node="select_topic", started_at=minute(1), finished_at=minute(2), version=None),
+        TimelineStep(node="write_draft", started_at=minute(2), finished_at=None, version=1),
     ]
 
 
@@ -46,7 +46,33 @@ def test_timeline_hides_technical_nodes() -> None:
 def test_timeline_closes_last_step_when_finished() -> None:
     timeline = build_timeline(views(("review",), ()))
 
-    assert timeline == [TimelineStep(node="review", started_at=minute(0), finished_at=minute(1))]
+    assert timeline == [TimelineStep(node="review", started_at=minute(0), finished_at=minute(1), version=1)]
+
+
+def test_timeline_maps_steps_to_draft_versions() -> None:
+    timeline = build_timeline(
+        views(
+            ("write_draft",),
+            ("fact_check",),
+            ("review",),
+            ("save_version",),
+            ("edit",),
+            ("fact_check",),
+            ("review",),
+            ("save_version",),
+            ("edit",),
+        )
+    )
+
+    assert [(step.node, step.version) for step in timeline] == [
+        ("write_draft", 1),
+        ("fact_check", 1),
+        ("review", 1),
+        ("edit", 2),
+        ("fact_check", 2),
+        ("review", 2),
+        ("edit", 3),
+    ]
 
 
 def test_from_snapshot_detects_interrupt() -> None:

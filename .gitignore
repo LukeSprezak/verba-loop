@@ -5,3 +5,4 @@ __pycache__/
 .idea/
 data/samples/*.md
 .DS_Store
+.playwright-mcp
