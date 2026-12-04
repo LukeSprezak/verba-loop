@@ -51,3 +51,4 @@ schema.claims.claims: "Identyfikatory z tekstu, każdy raz. Pusta lista, gdy tek
 
 fact.python_symbol: "Symbol Pythona {identifier} nie istnieje w zainstalowanej wersji biblioteki. Fragment: „{quote}”"
 fact.sql_function: "Funkcja {identifier} nie istnieje w PostgreSQL. Fragment: „{quote}”"
+run.failed: "Przebieg wątku {thread_id} przerwał się błędem"
