@@ -24,3 +24,7 @@ def test_style_violations_within_limit(eval_run: EvalRun) -> None:
     rules = eval_run.verdict.rules
     assert len(rules) == len(eval_run.state["profile"].style_rules), [r.rule for r in rules]
     assert eval_run.score.violations_per_1k <= MAX_VIOLATIONS_PER_1K, eval_run.score.per_rule
+
+
+def test_primary_model_answered(eval_run: EvalRun) -> None:
+    assert eval_run.fallbacks == []

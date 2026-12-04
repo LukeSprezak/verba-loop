@@ -5,6 +5,7 @@ cli.choose_topic: "\nWybierz temat [1-{count}]: "
 cli.invalid_number: "Nieprawidłowy numer."
 cli.extra_notes: "Uwagi do szkicu (Enter = brak): "
 cli.thread_not_waiting: "wątek {thread_id} nie czeka na wybór tematu"
+cli.fallback_used: "Uwaga: {prompt} v{version} obsłużył model zapasowy. Przyczyna: {cause}"
 
 wizard.question: "\n{text}"
 wizard.option: "  {number}. {label}"

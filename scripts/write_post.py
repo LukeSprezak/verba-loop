@@ -1,5 +1,6 @@
 import argparse
 import os
+import sys
 import uuid
 
 import psycopg
@@ -10,6 +11,7 @@ from psycopg.rows import dict_row
 
 from verba_loop.graph import SERDE, Context, Topic, TopicChoice, build_graph
 from verba_loop.i18n import t
+from verba_loop.llm import FallbackMonitor
 from verba_loop.profile import load_profile
 
 
@@ -42,9 +44,10 @@ def main() -> None:
         saver.setup()
         graph = build_graph(saver)
         thread_id = args.thread or str(uuid.uuid4())
+        monitor = FallbackMonitor()
         cfg = {
             "configurable": {"thread_id": thread_id},
-            "callbacks": [CallbackHandler()],
+            "callbacks": [CallbackHandler(), monitor],
             "metadata": {"langfuse_session_id": thread_id},
         }
         context = Context(conn=app_conn)
@@ -61,6 +64,8 @@ def main() -> None:
 
         out = graph.invoke(Command(resume=ask_choice(proposals).model_dump()), cfg, context=context)
     print(out["draft"])
+    for event in monitor.events:
+        print(t("cli.fallback_used", prompt=event.prompt, version=event.prompt_version, cause=event.cause), file=sys.stderr)
 
 
 if __name__ == "__main__":

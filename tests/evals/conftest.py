@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from tests.evals.judge import StyleScore, StyleVerdict, judge_style, score_verdict
 from verba_loop.graph import SERDE, BlogState, Context, Topic, build_graph
+from verba_loop.llm import FallbackEvent, FallbackMonitor
 from verba_loop.profile import AuthorProfile
 from verba_loop.prompt_loader import load_prompt
 
@@ -31,6 +32,7 @@ class EvalRun:
     state: BlogState
     verdict: StyleVerdict
     score: StyleScore
+    fallbacks: list[FallbackEvent]
 
 
 CASES = [EvalCase.model_validate(case) for case in yaml.safe_load((EVALS_DIR / "cases.yaml").read_text(encoding="utf-8"))]
@@ -49,6 +51,7 @@ def report_scores(thread_id: str, run: EvalRun, metadata: dict[str, object]) -> 
         name="judge_unverified_quotes", value=run.score.unverified_quotes, session_id=thread_id, metadata=metadata
     )
     client.create_score(name="edit_rounds", value=run.state["revision"], session_id=thread_id, metadata=metadata)
+    client.create_score(name="fallback_calls", value=len(run.fallbacks), session_id=thread_id, metadata=metadata)
 
 
 @pytest.fixture(scope="session")
@@ -66,9 +69,10 @@ def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
     }
     url = os.environ["DATABASE_URL"]
     thread_id = f"eval-{case.id}-{uuid.uuid4()}"
+    monitor = FallbackMonitor()
     cfg = {
         "configurable": {"thread_id": thread_id},
-        "callbacks": [CallbackHandler()],
+        "callbacks": [CallbackHandler(), monitor],
         "metadata": {
             "langfuse_session_id": thread_id,
             "langfuse_tags": [
@@ -93,6 +97,6 @@ def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
         )
         state = graph.invoke(None, cfg, context=Context(conn=app_conn))
     verdict = judge_style(profile, state["draft"], cfg)
-    run = EvalRun(state=state, verdict=verdict, score=score_verdict(verdict, state["draft"]))
+    run = EvalRun(state=state, verdict=verdict, score=score_verdict(verdict, state["draft"]), fallbacks=monitor.events)
     report_scores(thread_id, run, {"case_id": case.id, **versions})
     return run
