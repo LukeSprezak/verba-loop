@@ -1,4 +1,4 @@
-version: 1
+version: 2
 model: anthropic:claude-sonnet-5-5
 fallbacks:
   - google_genai:gemini-3.8-flash
@@ -9,6 +9,7 @@ system: |
   Akapity ilustrują styl, a nie zasady: nie wspominaj o zasadach i nie komentuj własnego stylu.
   Tematy bierz z inżynierii oprogramowania i systemów opartych na LLM, każdy akapit o czymś innym.
   Nie używaj zakazanych fraz.
+  Nie podawaj liczb jako wyników pomiarów ani doświadczeń autora. Liczba może wystąpić tylko jako parametr scenariusza albo konfiguracji.
 user: |
   Ton: {{ style.tone_of_voice }}
   Zasady stylu:

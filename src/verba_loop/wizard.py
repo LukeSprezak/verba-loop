@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
+from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, ConfigDict, Field
 
 from verba_loop.i18n import LOCALE, t
@@ -73,8 +74,8 @@ def compose_style(wizard: Wizard, answers: dict[str, Answer]) -> StyleAnalysis:
     )
 
 
-def write_excerpts(style: StyleAnalysis) -> list[str]:
+def write_excerpts(style: StyleAnalysis, config: RunnableConfig) -> list[str]:
     spec = load_prompt("excerpts")
-    result = chat_model(spec, Excerpts).invoke(spec.render(style=style))
+    result = chat_model(spec, Excerpts).invoke(spec.render(style=style), config)
     assert isinstance(result, Excerpts)
     return result.paragraphs

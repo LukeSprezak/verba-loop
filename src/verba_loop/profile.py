@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import psycopg
+from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from verba_loop.i18n import t
@@ -32,12 +33,12 @@ class Answer(BaseModel):
 _ANSWERS = TypeAdapter(dict[str, Answer])
 
 
-def build_profile() -> AuthorProfile:
+def build_profile(config: RunnableConfig) -> AuthorProfile:
     samples = [path.read_text(encoding="utf-8") for path in sorted(SAMPLES_DIR.glob("*.md"))]
     if not samples:
         raise FileNotFoundError(f"No *.md samples in {SAMPLES_DIR}")
     spec = load_prompt("profiler")
-    analysis = chat_model(spec, StyleAnalysis).invoke(spec.render(samples=samples))
+    analysis = chat_model(spec, StyleAnalysis).invoke(spec.render(samples=samples), config)
     assert isinstance(analysis, StyleAnalysis)
     return AuthorProfile(**analysis.model_dump(), sample_excerpts=_pick_excerpts(samples))
 

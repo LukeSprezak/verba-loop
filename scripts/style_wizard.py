@@ -1,6 +1,7 @@
 import os
 
 import psycopg
+from langfuse.langchain import CallbackHandler
 
 from verba_loop.i18n import t
 from verba_loop.profile import Answer, AuthorProfile, load_answers, save_profile
@@ -21,7 +22,7 @@ def ask(question: WizardQuestion, previous: Answer | None) -> Answer:
         raw = input(t("wizard.choose_many" if question.multi else "wizard.choose_one")).strip()
         if not raw and previous:
             return previous
-        if not raw and question.multi:
+        if question.multi and (raw == "0" or not raw):
             return Answer(option_ids=[])
         numbers = [part.strip() for part in raw.split(",")]
         if (question.multi or len(numbers) == 1) and all(n.isdigit() and 1 <= int(n) <= other for n in numbers):
@@ -39,7 +40,7 @@ def main() -> None:
         previous = load_answers(conn) or {}
     answers = {question.id: ask(question, previous.get(question.id)) for question in wizard.questions}
     style = compose_style(wizard, answers)
-    profile = AuthorProfile(**style.model_dump(), sample_excerpts=write_excerpts(style))
+    profile = AuthorProfile(**style.model_dump(), sample_excerpts=write_excerpts(style, {"callbacks": [CallbackHandler()], "metadata": {"langfuse_tags": ["profile"]}}))
     print(profile.model_dump_json(indent=2))
     if input(t("wizard.confirm")).strip().lower() != t("wizard.yes"):
         return
