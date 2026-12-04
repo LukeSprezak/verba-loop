@@ -1,0 +1,149 @@
+questions:
+  - id: audience
+    text: "Dla kogo piszesz?"
+    options:
+      - id: senior
+        label: "Doświadczeni inżynierowie"
+        rules:
+          - "Nie tłumacz podstaw (czym jest API, JSON czy HTTP), bo czytelnik jest doświadczonym inżynierem."
+      - id: junior
+        label: "Juniorzy i osoby przebranżawiające się"
+        rules:
+          - "Każde pojęcie techniczne wyjaśnij jednym zdaniem przy pierwszym użyciu."
+          - "Prowadź czytelnika krok po kroku i nie pomijaj kroków pośrednich."
+      - id: mixed
+        label: "Mieszany, średniozaawansowany"
+        rules:
+          - "Mniej oczywiste pojęcia wyjaśniaj jednym zdaniem, podstaw nie tłumacz."
+      - id: leaders
+        label: "Liderzy i decydenci"
+        rules:
+          - "Każdą decyzję techniczną przekładaj na koszt, ryzyko albo czas."
+          - "Kod pokazuj tylko wtedy, gdy bez niego decyzja byłaby niezrozumiała."
+
+  - id: tone
+    text: "Jaki ton ma mieć tekst?"
+    custom_target: tone
+    options:
+      - id: ironic
+        label: "Bezpośredni z ironią"
+        tone: "Bezpośredni i techniczny, z lekką ironią wobec modnych haseł. Bez marketingowego żargonu."
+      - id: neutral
+        label: "Rzeczowy i neutralny"
+        tone: "Rzeczowy i neutralny, jak dobra dokumentacja techniczna pisana przez praktyka. Precyzyjny, bez emocji, żartów i ironii."
+      - id: personal
+        label: "Osobisty z anegdotami"
+        tone: "Osobisty i bezpośredni, oparty na doświadczeniach i wnioskach z popełnionych błędów."
+        rules:
+          - "Nie wymyślaj zdarzeń z przeszłości autora: firm, klientów, dat ani incydentów. Przykłady przedstawiaj jako scenariusze albo eksperymenty opisane w tekście."
+      - id: didactic
+        label: "Dydaktyczny"
+        tone: "Spokojny i dydaktyczny. Prowadzi czytelnika etapami i zapowiada, co będzie dalej."
+
+  - id: address
+    text: "Jak zwracasz się do czytelnika?"
+    options:
+      - id: you
+        label: "Ty (2. osoba l.poj.)"
+        rules:
+          - "Zwracaj się do czytelnika w drugiej osobie liczby pojedynczej. Formy bezosobowe („należy”, „trzeba”) też łamią tę zasadę."
+      - id: we
+        label: "My (wspólnie)"
+        rules:
+          - "Pisz w pierwszej osobie liczby mnogiej, jakbyś prowadził czytelnika przez kolejne kroki („sprawdźmy”, „zobaczmy”)."
+      - id: first_person
+        label: "Ja (relacja autora)"
+        tone: "Pierwsza osoba służy relacji z decyzji i rozumowania autora, a nie budowaniu narracji."
+        rules:
+          - "Pisz w pierwszej osobie liczby pojedynczej, jako relację z decyzji i rozumowania autora („sprawdzam”, „wybieram”, „odrzucam”)."
+          - "Nie wymyślaj zdarzeń z przeszłości autora: firm, klientów, dat ani incydentów. Przykłady przedstawiaj jako scenariusze albo eksperymenty opisane w tekście."
+      - id: impersonal
+        label: "Bezosobowo"
+        rules:
+          - "Pisz bezosobowo, bez zwracania się do czytelnika i bez pierwszej osoby."
+
+  - id: code
+    text: "Jaka proporcja kodu do prozy?"
+    options:
+      - id: heavy
+        label: "Dużo kodu"
+        rules:
+          - "Każda sekcja H2 zawiera co najmniej jeden fragment kodu, a tekst go komentuje."
+      - id: balanced
+        label: "Zbalansowane"
+        rules:
+          - "Każdą tezę popieraj kodem, liczbą albo opisem konkretnego scenariusza. Kod dodawaj tylko tam, gdzie ilustruje tezę."
+      - id: prose
+        label: "Głównie proza"
+        rules:
+          - "Kod ogranicz do kilku krótkich fragmentów w artykule. Tezy popieraj liczbami albo opisem scenariusza."
+
+  - id: anglicisms
+    text: "Jak traktujesz angielskie terminy techniczne?"
+    options:
+      - id: english
+        label: "Zostawiam angielskie"
+        rules:
+          - "Używaj angielskich terminów technicznych w formie, w jakiej mówi się w zespole (fallback, checkpoint, retry), bez polskich odpowiedników."
+      - id: pl_en_once
+        label: "Polski + angielski przy pierwszym użyciu"
+        rules:
+          - "Termin techniczny podaj po polsku z angielskim w nawiasie przy pierwszym użyciu, np. „model zapasowy (fallback)”, a dalej konsekwentnie używaj formy polskiej. W kodzie zostaje angielski."
+      - id: polish
+        label: "Tylko polskie"
+        rules:
+          - "Używaj wyłącznie polskich terminów technicznych. Angielski zostaje tylko w kodzie."
+
+  - id: length
+    text: "Jak długie zdania i akapity?"
+    options:
+      - id: short
+        label: "Krótkie (zdania do 20 słów, akapity do 3 zdań)"
+        rules:
+          - "Pisz zdaniami nie dłuższymi niż 20 słów."
+          - "Akapit ma najwyżej 3 zdania."
+      - id: medium
+        label: "Średnie (zdania do 25 słów, akapity do 4 zdań)"
+        rules:
+          - "Pisz zdaniami nie dłuższymi niż 25 słów."
+          - "Akapit ma najwyżej 4 zdania."
+      - id: free
+        label: "Bez limitu"
+
+  - id: ending
+    text: "Jak ma się kończyć artykuł?"
+    options:
+      - id: conclusion
+        label: "Jeden konkretny wniosek"
+        rules:
+          - "Zakończ artykuł jednym konkretnym wnioskiem w 1–2 zdaniach, bez streszczania całości."
+      - id: action
+        label: "Rekomendacja do działania"
+        rules:
+          - "Zakończ artykuł rekomendacją do działania: jedną decyzją albo krótką listą kroków."
+      - id: open
+        label: "Otwarte pytanie lub problem"
+        rules:
+          - "Zakończ artykuł otwartym pytaniem albo problemem, którego tekst nie rozstrzyga."
+      - id: summary
+        label: "Krótkie podsumowanie"
+        rules:
+          - "Zakończ artykuł krótkim podsumowaniem: lista 3–5 punktów z najważniejszymi wnioskami."
+
+  - id: banned
+    text: "Których grup zwrotów nie chcesz w tekstach? (własne frazy w „Inne” oddziel przecinkami)"
+    multi: true
+    custom_target: banned
+    options:
+      - id: corpo
+        label: "Korpomowa"
+        banned: ["kluczowe znaczenie", "kluczowego znaczenia", "w dzisiejszych czasach", "warto wspomnieć", "nie da się ukryć", "synergia"]
+      - id: hype
+        label: "Hype"
+        banned: ["game changer", "rewolucja", "rewolucji", "rewolucyjny", "rewolucyjne", "przełomowy", "przełomowe", "magia", "magii", "magicznie"]
+      - id: trivializing
+        label: "Bagatelizowanie"
+        banned: ["po prostu", "banalnie", "oczywiście"]
+      - id: clickbait
+        label: "Clickbait i poufałość"
+        banned: ["drogi czytelniku", "nie uwierzysz", "zapnij pasy", "w tym artykule dowiesz się"]

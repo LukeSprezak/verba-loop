@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import psycopg
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from verba_loop.i18n import t
 from verba_loop.llm import chat_model
@@ -22,6 +22,16 @@ class AuthorProfile(StyleAnalysis):
     sample_excerpts: list[str]
 
 
+class Answer(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    option_ids: list[str]
+    custom: str | None = None
+
+
+_ANSWERS = TypeAdapter(dict[str, Answer])
+
+
 def build_profile() -> AuthorProfile:
     samples = [path.read_text(encoding="utf-8") for path in sorted(SAMPLES_DIR.glob("*.md"))]
     if not samples:
@@ -32,8 +42,11 @@ def build_profile() -> AuthorProfile:
     return AuthorProfile(**analysis.model_dump(), sample_excerpts=_pick_excerpts(samples))
 
 
-def save_profile(conn: psycopg.Connection, profile: AuthorProfile) -> None:
-    conn.execute("INSERT INTO author_profiles (data) VALUES (%s::jsonb)", (profile.model_dump_json(),))
+def save_profile(conn: psycopg.Connection, profile: AuthorProfile, answers: dict[str, Answer] | None) -> None:
+    conn.execute(
+        "INSERT INTO author_profiles (data, answers) VALUES (%s::jsonb, %s::jsonb)",
+        (profile.model_dump_json(), None if answers is None else _ANSWERS.dump_json(answers).decode()),
+    )
 
 
 def load_profile(conn: psycopg.Connection) -> AuthorProfile:
@@ -41,6 +54,13 @@ def load_profile(conn: psycopg.Connection) -> AuthorProfile:
     if row is None:
         raise LookupError("No author profile in database, run scripts/build_profile.py")
     return AuthorProfile.model_validate(row[0])
+
+
+def load_answers(conn: psycopg.Connection) -> dict[str, Answer] | None:
+    row = conn.execute(
+        "SELECT answers FROM author_profiles WHERE answers IS NOT NULL ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    return None if row is None else _ANSWERS.validate_python(row[0])
 
 
 def _pick_excerpts(samples: list[str]) -> list[str]:

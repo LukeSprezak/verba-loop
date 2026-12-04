@@ -1,0 +1,52 @@
+import os
+
+import psycopg
+
+from verba_loop.i18n import t
+from verba_loop.profile import Answer, AuthorProfile, load_answers, save_profile
+from verba_loop.wizard import WizardQuestion, compose_style, load_wizard, write_excerpts
+
+
+def ask(question: WizardQuestion, previous: Answer | None) -> Answer:
+    print(t("wizard.question", text=question.text))
+    for number, option in enumerate(question.options, 1):
+        print(t("wizard.option", number=number, label=option.label))
+    other = len(question.options) + 1
+    print(t("wizard.option", number=other, label=t("wizard.other")))
+    if previous:
+        labels = {option.id: option.label for option in question.options}
+        choice = ", ".join([labels[option_id] for option_id in previous.option_ids] + [previous.custom or ""])
+        print(t("wizard.previous", choice=choice.strip(", ")))
+    while True:
+        raw = input(t("wizard.choose_many" if question.multi else "wizard.choose_one")).strip()
+        if not raw and previous:
+            return previous
+        if not raw and question.multi:
+            return Answer(option_ids=[])
+        numbers = [part.strip() for part in raw.split(",")]
+        if (question.multi or len(numbers) == 1) and all(n.isdigit() and 1 <= int(n) <= other for n in numbers):
+            break
+        print(t("cli.invalid_number"))
+    picked = [int(n) for n in numbers]
+    custom = input(t("wizard.custom")).strip() if other in picked else ""
+    return Answer(option_ids=[question.options[n - 1].id for n in picked if n != other], custom=custom or None)
+
+
+def main() -> None:
+    wizard = load_wizard()
+    url = os.environ["DATABASE_URL"]
+    with psycopg.connect(url) as conn:
+        previous = load_answers(conn) or {}
+    answers = {question.id: ask(question, previous.get(question.id)) for question in wizard.questions}
+    style = compose_style(wizard, answers)
+    profile = AuthorProfile(**style.model_dump(), sample_excerpts=write_excerpts(style))
+    print(profile.model_dump_json(indent=2))
+    if input(t("wizard.confirm")).strip().lower() != t("wizard.yes"):
+        return
+    with psycopg.connect(url) as conn:
+        save_profile(conn, profile, answers)
+    print(t("wizard.saved"))
+
+
+if __name__ == "__main__":
+    main()

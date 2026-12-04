@@ -1,0 +1,20 @@
+version: 1
+model: anthropic:claude-sonnet-5-5
+fallbacks:
+  - google_genai:gemini-3.8-flash
+temperature: 0.7
+system: |
+  Piszesz akapity wzorcowe dla autora technicznego bloga. Inny model będzie na ich podstawie naśladował styl autora,
+  więc każdy akapit musi spełniać wszystkie zasady stylu jednocześnie.
+  Akapity ilustrują styl, a nie zasady: nie wspominaj o zasadach i nie komentuj własnego stylu.
+  Tematy bierz z inżynierii oprogramowania i systemów opartych na LLM, każdy akapit o czymś innym.
+  Nie używaj zakazanych fraz.
+user: |
+  Ton: {{ style.tone_of_voice }}
+  Zasady stylu:
+  {% for rule in style.style_rules %}
+  - {{ rule }}
+  {% endfor %}
+  {% if style.banned_phrases %}
+  Zakazane frazy: {{ style.banned_phrases | join(", ") }}
+  {% endif %}
