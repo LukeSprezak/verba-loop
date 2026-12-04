@@ -35,6 +35,7 @@ class EvalRun:
     verdict: StyleVerdict
     score: StyleScore
     fallbacks: list[FallbackEvent]
+    critic_unverified_quotes: int
 
 
 CASES = [
@@ -56,6 +57,9 @@ def report_scores(thread_id: str, run: EvalRun, metadata: dict[str, object]) -> 
     )
     client.create_score(name="edit_rounds", value=run.state["revision"], session_id=thread_id, metadata=metadata)
     client.create_score(name="fallback_calls", value=len(run.fallbacks), session_id=thread_id, metadata=metadata)
+    client.create_score(
+        name="critic_unverified_quotes", value=run.critic_unverified_quotes, session_id=thread_id, metadata=metadata
+    )
 
 
 @pytest.fixture(scope="session")
@@ -100,7 +104,18 @@ def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
             as_node="select_topic",
         )
         state = cast(BlogState, graph.invoke(None, cfg, context=Context(conn=app_conn)))
+        row = app_conn.execute(
+            "SELECT coalesce(sum(jsonb_array_length(unverified_issues)), 0) FROM drafts WHERE thread_id = %s",
+            (thread_id,),
+        ).fetchone()
+    assert row is not None
     verdict = judge_style(profile, state["draft"], cfg)
-    run = EvalRun(state=state, verdict=verdict, score=score_verdict(verdict, state["draft"]), fallbacks=monitor.events)
+    run = EvalRun(
+        state=state,
+        verdict=verdict,
+        score=score_verdict(verdict, state["draft"]),
+        fallbacks=monitor.events,
+        critic_unverified_quotes=row[0],
+    )
     report_scores(thread_id, run, {"case_id": case.id, **versions})
     return run

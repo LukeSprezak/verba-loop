@@ -12,7 +12,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 from psycopg.rows import dict_row
 
-from verba_loop.graph import SERDE, Context, Topic, TopicChoice, build_graph
+from verba_loop.graph import SERDE, BlogInput, Context, Topic, TopicChoice, build_graph
 from verba_loop.i18n import t
 from verba_loop.llm import FallbackMonitor
 from verba_loop.profile import load_profile
@@ -65,8 +65,8 @@ def main() -> None:
         else:
             print(t("cli.thread", thread_id=thread_id))
             profile = load_profile(app_conn)
-            start = {"profile": profile, "hint": args.hint}
-            first_run = graph.invoke(start, cfg, context=context)  # type: ignore[call-overload]  # graph input is a partial BlogState
+            start: BlogInput = {"profile": profile, "hint": args.hint}
+            first_run = graph.invoke(start, cfg, context=context)
             proposals = first_run["__interrupt__"][0].value
 
         out = graph.invoke(Command(resume=ask_choice(proposals).model_dump()), cfg, context=context)

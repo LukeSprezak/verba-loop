@@ -6,14 +6,13 @@ from dataclasses import dataclass
 from typing import Annotated, Literal, TypedDict
 
 import psycopg
-from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import interrupt
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from verba_loop.i18n import t
 from verba_loop.llm import chat_model
@@ -103,6 +102,17 @@ class BlogState(TypedDict):
     revision: Annotated[int, operator.add]
     banned_hits: list[str]
     constraint_hits: list[str]
+    unverified_issues: list[Issue]
+
+
+class BlogInput(TypedDict):
+    """What a new thread starts with."""
+
+    profile: AuthorProfile
+    hint: str | None
+
+
+_ISSUES = TypeAdapter(list[Issue])
 
 
 def find_banned_phrases(text: str, phrases: list[str]) -> list[str]:
@@ -150,6 +160,13 @@ def quote_in(quote: str, text: str) -> bool:
     return bool(quote) and quote in " ".join(text.split())
 
 
+def split_issues(issues: list[Issue], draft: str) -> tuple[list[Issue], list[Issue]]:
+    """Split critic issues into those whose quote is in the draft and those whose quote is not."""
+    verified = [issue for issue in issues if quote_in(issue.quote, draft)]
+    unverified = [issue for issue in issues if not quote_in(issue.quote, draft)]
+    return verified, unverified
+
+
 def ideate(state: BlogState) -> dict[str, object]:
     """Propose topics for the author profile and the optional hint."""
     spec = load_prompt("ideator")
@@ -194,9 +211,10 @@ def review(state: BlogState) -> dict[str, object]:
     )
     assert isinstance(result, CritiqueResult)
     # A quote missing from the draft sends the Editor after text that does not exist.
-    issues = [issue for issue in result.issues if quote_in(issue.quote, state["draft"])]
+    verified, unverified = split_issues(result.issues, state["draft"])
     return {
-        "critique": result.model_copy(update={"issues": issues}),
+        "critique": result.model_copy(update={"issues": verified}),
+        "unverified_issues": unverified,
         "banned_hits": find_banned_phrases(state["draft"], state["profile"].banned_phrases),
         "constraint_hits": check_constraints(state["draft"], state["topic"].outline),
     }
@@ -218,23 +236,28 @@ def edit(state: BlogState) -> dict[str, object]:
     return {"draft": str(message.text), "revision": 1}
 
 
-def save_version(state: BlogState, config: RunnableConfig, runtime: Runtime[Context]) -> dict[str, object]:
-    """Store the reviewed draft version with its critique and check results."""
+def save_version(state: BlogState, runtime: Runtime[Context]) -> dict[str, object]:
+    """Store the reviewed draft version with its critique, check results and unverified critic issues."""
+    info = runtime.execution_info
+    # The graph is always compiled with a checkpointer, so every run has a thread_id.
+    assert info is not None and info.thread_id is not None
     runtime.context.conn.execute(
         """
-        INSERT INTO drafts (thread_id, version, content, critique, banned_hits, constraint_hits)
-        VALUES (%s, %s, %s, %s::jsonb, %s, %s)
+        INSERT INTO drafts (thread_id, version, content, critique, banned_hits, constraint_hits, unverified_issues)
+        VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s::jsonb)
         ON CONFLICT (thread_id, version) DO UPDATE
         SET content = EXCLUDED.content, critique = EXCLUDED.critique,
-            banned_hits = EXCLUDED.banned_hits, constraint_hits = EXCLUDED.constraint_hits
+            banned_hits = EXCLUDED.banned_hits, constraint_hits = EXCLUDED.constraint_hits,
+            unverified_issues = EXCLUDED.unverified_issues
         """,
         (
-            config["configurable"]["thread_id"],
+            info.thread_id,
             state["revision"] + 1,
             state["draft"],
             state["critique"].model_dump_json(),
             state["banned_hits"],
             state["constraint_hits"],
+            _ISSUES.dump_json(state["unverified_issues"]).decode(),
         ),
     )
     return {}
@@ -249,10 +272,10 @@ def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
     return "edit"
 
 
-def build_graph(checkpointer: BaseCheckpointSaver[str]) -> CompiledStateGraph[BlogState, Context, BlogState, BlogState]:
+def build_graph(checkpointer: BaseCheckpointSaver[str]) -> CompiledStateGraph[BlogState, Context, BlogInput, BlogState]:
     """Compile the graph; `checkpointer` persists state so a thread can resume after the topic interrupt."""
-    builder = StateGraph(BlogState, context_schema=Context)
-    builder.add_sequence([ideate, select_topic, write_draft, review, save_version])  # type: ignore[arg-type]  # no stub protocol for (state, config, runtime) nodes, which LangGraph accepts at runtime
+    builder = StateGraph(BlogState, context_schema=Context, input_schema=BlogInput)
+    builder.add_sequence((ideate, select_topic, write_draft, review, save_version))
     builder.add_node(edit)
     builder.add_edge(START, "ideate")
     builder.add_conditional_edges("save_version", route_after_review)

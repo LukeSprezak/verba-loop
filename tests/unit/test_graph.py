@@ -13,6 +13,7 @@ from verba_loop.graph import (
     check_constraints,
     find_banned_phrases,
     route_after_review,
+    split_issues,
 )
 
 
@@ -83,3 +84,18 @@ def test_check_constraints(draft: str, expected_hits: list[str]) -> None:
     assert len(hits) == len(expected_hits)
     for hit, fragment in zip(hits, expected_hits, strict=True):
         assert fragment in hit
+
+
+@pytest.mark.parametrize(
+    ("quote", "verified"),
+    [
+        ("Checkpointer zapisuje każdy krok.", True),
+        ("Checkpointer  zapisuje\nkażdy krok.", True),
+        ("Checkpointer nie istnieje.", False),
+        ("", False),
+    ],
+)
+def test_split_issues(quote: str, verified: bool) -> None:
+    issue = Issue(quote=quote, problem="p", suggestion="s")
+    expected = ([issue], []) if verified else ([], [issue])
+    assert split_issues([issue], "Checkpointer zapisuje każdy krok. Potem wznawiasz wątek.") == expected
