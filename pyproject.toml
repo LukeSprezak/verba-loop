@@ -29,8 +29,11 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["eval: evaluations with real LLM calls, run with -m eval"]
-addopts = "-m 'not eval'"
+markers = [
+    "eval: evaluations with real LLM calls, run with -m eval",
+    "db: tests against the local Postgres, run with --env-file .env -m db",
+]
+addopts = "-m 'not eval and not db'"
 filterwarnings = ["ignore::DeprecationWarning:langsmith.*"]
 
 # Reguły z „Efektywnego Pythona” B. Slatkina (wyd. III); §N to numer sposobu.

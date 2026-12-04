@@ -19,6 +19,7 @@ from verba_loop.graph import SERDE, BlogState, Context, Topic, build_graph
 from verba_loop.llm import FallbackEvent, FallbackMonitor
 from verba_loop.profile import AuthorProfile
 from verba_loop.prompt_loader import load_prompt
+from verba_loop.threads import register_thread
 
 EVALS_DIR = Path(__file__).parent
 
@@ -105,6 +106,7 @@ def eval_run(request: pytest.FixtureRequest, profile: AuthorProfile) -> EvalRun:
         saver = PostgresSaver(saver_conn, serde=SERDE)
         saver.setup()
         graph = build_graph(saver)
+        register_thread(app_conn, thread_id, "eval", None)
         graph.update_state(
             cfg,
             {"profile": profile, "hint": None, "topic": case.topic, "extra_notes": case.extra_notes},

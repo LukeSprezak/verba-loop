@@ -16,6 +16,7 @@ from verba_loop.graph import SERDE, BlogInput, Context, Topic, TopicChoice, buil
 from verba_loop.i18n import t
 from verba_loop.llm import FallbackMonitor
 from verba_loop.profile import load_profile
+from verba_loop.threads import register_thread
 
 
 def ask_choice(proposals: list[Topic]) -> TopicChoice:
@@ -64,6 +65,7 @@ def main() -> None:
             proposals = interrupts[0].value
         else:
             print(t("cli.thread", thread_id=thread_id))
+            register_thread(app_conn, thread_id, "cli", args.hint)
             profile = load_profile(app_conn)
             start: BlogInput = {"profile": profile, "hint": args.hint}
             first_run = graph.invoke(start, cfg, context=context)

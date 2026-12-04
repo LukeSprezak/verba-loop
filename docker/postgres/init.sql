@@ -21,3 +21,10 @@ CREATE TABLE drafts (
     created_at  timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (thread_id, version)
 );
+
+CREATE TABLE threads (
+    thread_id  text PRIMARY KEY,
+    origin     text NOT NULL CHECK (origin IN ('panel', 'cli', 'eval')),
+    hint       text,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
