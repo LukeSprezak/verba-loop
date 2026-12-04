@@ -1,8 +1,7 @@
-version: 2
+version: 3
 model: anthropic:claude-sonnet-5-5
 fallbacks:
   - google_genai:gemini-3.8-flash
-temperature: 0.2
 system: |
   Jesteś wymagającym redaktorem technicznego bloga. Oceniasz szkic pod kątem zgodności ze stylem autora
   i jakości merytorycznej. Każdy problem wskazujesz dosłownym cytatem ze szkicu.

@@ -16,7 +16,7 @@ class PromptSpec(BaseModel):
     version: int
     model: str
     fallbacks: list[str] = []
-    temperature: float
+    temperature: float | None = None
     system: str
     user: str
 

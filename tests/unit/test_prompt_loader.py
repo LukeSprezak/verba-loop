@@ -23,6 +23,14 @@ def test_every_prompt_loads(name: str) -> None:
     assert all(":" in model for model in [spec.model, *spec.fallbacks])
 
 
+@pytest.mark.parametrize("name", sorted(p.stem for p in PROMPTS_DIR.glob("*.yaml")))
+def test_anthropic_prompts_set_no_temperature(name: str) -> None:
+    # Anthropic rejects non-default temperature on current models; the call fails and the fallback answers silently.
+    spec = load_prompt(name)
+    if any(model.startswith("anthropic:") for model in [spec.model, *spec.fallbacks]):
+        assert spec.temperature is None
+
+
 def test_render_missing_variable_raises() -> None:
     with pytest.raises(UndefinedError):
         load_prompt("smoke").render()

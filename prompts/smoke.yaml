@@ -1,8 +1,7 @@
-version: 1
+version: 2
 model: anthropic:claude-sonnet-5-5
 fallbacks:
   - google_genai:gemini-3.8-flash
-temperature: 0.0
 system: |
   Extract structured metadata from the user's text.
 user: |

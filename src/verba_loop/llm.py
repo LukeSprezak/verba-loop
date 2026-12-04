@@ -6,7 +6,8 @@ from verba_loop.prompt_loader import PromptSpec
 
 
 def chat_model(spec: PromptSpec, schema: type[BaseModel] | None = None) -> Runnable:
-    models: list[Runnable] = [init_chat_model(m, temperature=spec.temperature) for m in [spec.model, *spec.fallbacks]]
+    params = {} if spec.temperature is None else {"temperature": spec.temperature}
+    models: list[Runnable] = [init_chat_model(m, **params) for m in [spec.model, *spec.fallbacks]]
     if schema:
         models = [m.with_structured_output(schema, method="json_schema") for m in models]
     primary, *fallbacks = models

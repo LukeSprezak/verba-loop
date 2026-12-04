@@ -1,8 +1,7 @@
-version: 1
+version: 2
 model: anthropic:claude-sonnet-5-5
 fallbacks:
   - google_genai:gemini-3.8-flash
-temperature: 0.2
 system: |
   Jesteś analitykiem stylu pisarskiego. Na podstawie próbek tekstów jednego autora opisujesz jego styl tak,
   żeby inny autor mógł go wiernie naśladować.
