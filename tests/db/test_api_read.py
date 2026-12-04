@@ -50,6 +50,8 @@ def test_list_hides_eval_by_default(
     waiting = make_waiting_thread()
     evaluation = make_thread_id()
     register_thread(db_conn, evaluation, "eval", None)
+    hinted = make_thread_id()
+    register_thread(db_conn, hinted, "panel", "o checkpointach")
 
     default = {row["thread_id"]: row for row in client.get("/api/threads").json()}
     evals = {row["thread_id"] for row in client.get("/api/threads", params={"origin": "eval"}).json()}
@@ -59,6 +61,7 @@ def test_list_hides_eval_by_default(
     assert waiting not in evals
     assert default[waiting]["status"] == "waiting_for_topic"
     assert (default[waiting]["title"], default[waiting]["revision"], default[waiting]["last_score"]) == (None, 0, None)
+    assert default[hinted]["hint"] == "o checkpointach"
 
 
 def test_detail_versions_from_drafts(

@@ -41,6 +41,7 @@ export interface ThreadSummary {
   thread_id: string
   origin: Origin
   created_at: string
+  hint: string | null
   title: string | null
   status: ThreadStatus
   revision: number

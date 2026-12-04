@@ -81,6 +81,7 @@ class ThreadSummary(BaseModel):
     thread_id: str
     origin: Origin
     created_at: datetime
+    hint: str | None
     title: str | None
     status: ThreadStatus
     revision: int
@@ -121,6 +122,7 @@ def get_threads(
                 thread_id=thread.thread_id,
                 origin=thread.origin,
                 created_at=thread.created_at,
+                hint=thread.hint,
                 title=None if topic is None else topic.title,
                 status=_status(thread, latest, svc),
                 revision=values.get("revision", 0),
