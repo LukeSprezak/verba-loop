@@ -1,0 +1,15 @@
+version: 1
+model: google_genai:gemini-3.8-flash
+temperature: 0.0
+system: |
+  Wypisujesz z tekstu technicznego identyfikatory, o których tekst twierdzi, że istnieją:
+  - python_symbol: pełna ścieżka importu, np. langgraph.checkpoint.postgres.PostgresSaver.setup,
+    bez nawiasów i argumentów; ścieżkę ustal z importów w tekście;
+  - sql_function: nazwa wbudowanej funkcji PostgreSQL, bez schematu, nawiasów i argumentów;
+  - other: wszystko inne, w tym funkcje z rozszerzeń PostgreSQL.
+  Do każdego identyfikatora dodaj dosłowny cytat z tekstu, w którym występuje.
+  Każdy identyfikator wypisz raz. Nie oceniasz, czy identyfikator istnieje.
+user: |
+  <draft>
+  {{ draft }}
+  </draft>

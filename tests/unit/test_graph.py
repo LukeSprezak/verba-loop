@@ -34,25 +34,39 @@ def test_find_banned_phrases(text: str, phrases: list[str], expected: list[str])
 
 
 @pytest.mark.parametrize(
-    ("score", "issues", "banned_hits", "constraint_hits", "revision", "expected"),
+    ("score", "issues", "banned_hits", "constraint_hits", "fact_hits", "revision", "expected"),
     [
-        (9, 1, [], [], 0, END),
-        (3, 0, [], [], 0, END),
-        (3, 0, ["x"], [], 0, "edit"),
-        (9, 0, ["x"], [], 0, "edit"),
-        (9, 0, [], ["za krótki"], 0, "edit"),
-        (3, 1, [], [], 0, "edit"),
-        (3, 1, ["x"], [], 3, END),
-        (9, 0, [], ["za krótki"], 3, END),
+        (9, 1, [], [], [], 0, END),
+        (3, 0, [], [], [], 0, END),
+        (3, 0, ["x"], [], [], 0, "edit"),
+        (9, 0, ["x"], [], [], 0, "edit"),
+        (9, 0, [], ["za krótki"], [], 0, "edit"),
+        (9, 0, [], [], ["brak funkcji"], 0, "edit"),
+        (3, 1, [], [], [], 0, "edit"),
+        (3, 1, ["x"], [], [], 3, END),
+        (9, 0, [], ["za krótki"], [], 3, END),
+        (9, 0, [], [], ["brak funkcji"], 3, END),
     ],
 )
 def test_route_after_review(
-    score: int, issues: int, banned_hits: list[str], constraint_hits: list[str], revision: int, expected: str
+    score: int,
+    issues: int,
+    banned_hits: list[str],
+    constraint_hits: list[str],
+    fact_hits: list[str],
+    revision: int,
+    expected: str,
 ) -> None:
     critique = CritiqueResult(score=score, issues=[Issue(quote="q", problem="p", suggestion="s")] * issues)
     state = cast(
         BlogState,
-        {"critique": critique, "banned_hits": banned_hits, "constraint_hits": constraint_hits, "revision": revision},
+        {
+            "critique": critique,
+            "banned_hits": banned_hits,
+            "constraint_hits": constraint_hits,
+            "fact_hits": fact_hits,
+            "revision": revision,
+        },
     )
     assert route_after_review(state) == expected
 

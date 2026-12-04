@@ -16,7 +16,8 @@ CREATE TABLE drafts (
     critique    jsonb NOT NULL,
     banned_hits text[] NOT NULL,
     constraint_hits text[] NOT NULL DEFAULT '{}',
-    unverified_issues jsonb NOT NULL DEFAULT '[]',
+    unverified_issues jsonb,  -- NULL: version saved before critic quotes were verified
+    fact_hits   text[],       -- NULL: version saved before identifiers were verified
     created_at  timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (thread_id, version)
 );

@@ -60,6 +60,13 @@ def report_scores(thread_id: str, run: EvalRun, metadata: dict[str, object]) -> 
     client.create_score(
         name="critic_unverified_quotes", value=run.critic_unverified_quotes, session_id=thread_id, metadata=metadata
     )
+    client.create_score(
+        name="fact_errors",
+        value=len(run.state["fact_hits"]),
+        session_id=thread_id,
+        comment="\n".join(run.state["fact_hits"]),
+        metadata=metadata,
+    )
 
 
 @pytest.fixture(scope="session")

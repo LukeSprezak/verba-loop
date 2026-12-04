@@ -1,4 +1,4 @@
-version: 4
+version: 5
 model: anthropic:claude-sonnet-5-5
 fallbacks:
   - google_genai:gemini-3.8-flash
@@ -37,6 +37,13 @@ user: |
 
   Wymagania do spełnienia:
   {% for hit in constraint_hits %}
+  - {{ hit }}
+  {% endfor %}
+  {% endif %}
+  {% if fact_hits %}
+
+  Błędy faktograficzne do poprawienia (popraw nazwę albo przepisz fragment bez tego identyfikatora):
+  {% for hit in fact_hits %}
   - {{ hit }}
   {% endfor %}
   {% endif %}

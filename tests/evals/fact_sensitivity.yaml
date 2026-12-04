@@ -1,0 +1,37 @@
+draft: |
+  ## Checkpointy w Postgresie
+
+  Zapis stanu grafu w Postgresie konfigurujesz w trzech linijkach:
+
+  ```python
+  from langgraph.checkpoint.postgres import PostgresSaver
+
+  with PostgresSaver.from_conn_string(DB_URI) as saver:
+      saver.setup_tables()
+  ```
+
+  Metoda `from_conn_string` otwiera połączenie, a `setup_tables` tworzy tabele checkpointów przy pierwszym uruchomieniu.
+
+  ## Rozkład wątków
+
+  Wątki rozkładasz między partycje funkcją `hashtext_extended(thread_id, 0)`, która zwraca 64-bitowy hash.
+  Liczbę uwag Krytyka w zapisanej wersji policzysz przez `jsonb_array_length(critique->'issues')`.
+
+  ## Walidacja odpowiedzi
+
+  ```python
+  from pydantic import BaseModel, TypeAdapter
+
+  issues = TypeAdapter(list[Issue]).validate_json(raw)
+  config = Settings.model_validate_yaml(path)
+  ```
+
+  `TypeAdapter` waliduje listy bez klasy opakowującej, a `BaseModel.model_validate_yaml` wczyta konfigurację wprost z pliku YAML.
+planted:
+  - langgraph.checkpoint.postgres.PostgresSaver.setup_tables
+  - hashtext_extended
+  - pydantic.BaseModel.model_validate_yaml
+genuine:
+  - langgraph.checkpoint.postgres.PostgresSaver.from_conn_string
+  - jsonb_array_length
+  - pydantic.TypeAdapter

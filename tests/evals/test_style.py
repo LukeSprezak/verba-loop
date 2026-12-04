@@ -28,3 +28,7 @@ def test_style_violations_within_limit(eval_run: EvalRun) -> None:
 
 def test_primary_model_answered(eval_run: EvalRun) -> None:
     assert eval_run.fallbacks == []
+
+
+def test_no_fact_errors(eval_run: EvalRun) -> None:
+    assert eval_run.state["fact_hits"] == []

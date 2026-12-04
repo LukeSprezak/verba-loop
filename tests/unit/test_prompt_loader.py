@@ -89,6 +89,7 @@ def test_editor_render_lists_issues_and_hits(profile: AuthorProfile, topic: Topi
             critique=critique,
             banned_hits=["game changer"],
             constraint_hits=["Tekst ma 612 słów"],
+            fact_hits=["Funkcja hashtext_extended nie istnieje"],
         )
     )
     assert isinstance(system, str) and isinstance(user, str)
@@ -98,6 +99,7 @@ def test_editor_render_lists_issues_and_hits(profile: AuthorProfile, topic: Topi
         assert issue.quote in user and issue.problem in user and issue.suggestion in user
     assert "game changer" in user
     assert "Tekst ma 612 słów" in user
+    assert "Funkcja hashtext_extended nie istnieje" in user
     for h2 in topic.outline:
         assert f"## {h2}" in system
 

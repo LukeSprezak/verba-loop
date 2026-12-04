@@ -14,16 +14,18 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from verba_loop.facts import describe_error, find_false_claims
 from verba_loop.i18n import t
 from verba_loop.llm import chat_model
 from verba_loop.profile import AuthorProfile
 from verba_loop.prompt_loader import load_prompt
+from verba_loop.quotes import quote_in
 
 APPROVAL_THRESHOLD = 8
 MAX_REVISIONS = 3
 MIN_WORDS, MAX_WORDS = 800, 1_500
-# Mid-range target: Claude treats the lower bound as the goal and undershoots it.
-TARGET_WORDS = (MIN_WORDS + MAX_WORDS) // 2
+# Claude delivers 55-80% of the requested length; aiming near the upper bound lands inside the range.
+TARGET_WORDS = 1_400
 
 SERDE = JsonPlusSerializer(
     allowed_msgpack_modules=[
@@ -103,6 +105,7 @@ class BlogState(TypedDict):
     banned_hits: list[str]
     constraint_hits: list[str]
     unverified_issues: list[Issue]
+    fact_hits: list[str]
 
 
 class BlogInput(TypedDict):
@@ -154,12 +157,6 @@ def check_constraints(draft: str, outline: list[str]) -> list[str]:
     return length + missing + extra + order
 
 
-def quote_in(quote: str, text: str) -> bool:
-    """Whether a non-empty `quote` occurs in `text`, ignoring differences in whitespace."""
-    quote = " ".join(quote.split())
-    return bool(quote) and quote in " ".join(text.split())
-
-
 def split_issues(issues: list[Issue], draft: str) -> tuple[list[Issue], list[Issue]]:
     """Split critic issues into those whose quote is in the draft and those whose quote is not."""
     verified = [issue for issue in issues if quote_in(issue.quote, draft)]
@@ -198,6 +195,12 @@ def write_draft(state: BlogState) -> dict[str, object]:
     return {"draft": str(message.text)}
 
 
+def fact_check(state: BlogState, runtime: Runtime[Context]) -> dict[str, object]:
+    """Report identifiers in the draft that do not exist in the installed libraries or PostgreSQL."""
+    false_claims = find_false_claims(state["draft"], runtime.context.conn)
+    return {"fact_hits": [describe_error(claim) for claim in false_claims]}
+
+
 def review(state: BlogState) -> dict[str, object]:
     """Critique the draft and run the deterministic checks; drop critic issues quoting text absent from the draft."""
     spec = load_prompt("critic")
@@ -231,24 +234,26 @@ def edit(state: BlogState) -> dict[str, object]:
             critique=state["critique"],
             banned_hits=state["banned_hits"],
             constraint_hits=state["constraint_hits"],
+            fact_hits=state["fact_hits"],
         )
     )
     return {"draft": str(message.text), "revision": 1}
 
 
 def save_version(state: BlogState, runtime: Runtime[Context]) -> dict[str, object]:
-    """Store the reviewed draft version with its critique, check results and unverified critic issues."""
+    """Store the reviewed draft version with its critique, check results, unverified critic issues and fact errors."""
     info = runtime.execution_info
     # The graph is always compiled with a checkpointer, so every run has a thread_id.
     assert info is not None and info.thread_id is not None
     runtime.context.conn.execute(
         """
-        INSERT INTO drafts (thread_id, version, content, critique, banned_hits, constraint_hits, unverified_issues)
-        VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s::jsonb)
+        INSERT INTO drafts
+            (thread_id, version, content, critique, banned_hits, constraint_hits, unverified_issues, fact_hits)
+        VALUES (%s, %s, %s, %s::jsonb, %s, %s, %s::jsonb, %s)
         ON CONFLICT (thread_id, version) DO UPDATE
         SET content = EXCLUDED.content, critique = EXCLUDED.critique,
             banned_hits = EXCLUDED.banned_hits, constraint_hits = EXCLUDED.constraint_hits,
-            unverified_issues = EXCLUDED.unverified_issues
+            unverified_issues = EXCLUDED.unverified_issues, fact_hits = EXCLUDED.fact_hits
         """,
         (
             info.thread_id,
@@ -258,6 +263,7 @@ def save_version(state: BlogState, runtime: Runtime[Context]) -> dict[str, objec
             state["banned_hits"],
             state["constraint_hits"],
             _ISSUES.dump_json(state["unverified_issues"]).decode(),
+            state["fact_hits"],
         ),
     )
     return {}
@@ -266,7 +272,7 @@ def save_version(state: BlogState, runtime: Runtime[Context]) -> dict[str, objec
 def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
     """End when nothing needs fixing and no check blocks approval, or when the edit limit is reached."""
     nothing_to_fix = state["critique"].approved or not state["critique"].issues
-    blocked = state["banned_hits"] or state["constraint_hits"]
+    blocked = state["banned_hits"] or state["constraint_hits"] or state["fact_hits"]
     if (nothing_to_fix and not blocked) or state["revision"] >= MAX_REVISIONS:
         return "__end__"
     return "edit"
@@ -275,9 +281,9 @@ def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
 def build_graph(checkpointer: BaseCheckpointSaver[str]) -> CompiledStateGraph[BlogState, Context, BlogInput, BlogState]:
     """Compile the graph; `checkpointer` persists state so a thread can resume after the topic interrupt."""
     builder = StateGraph(BlogState, context_schema=Context, input_schema=BlogInput)
-    builder.add_sequence((ideate, select_topic, write_draft, review, save_version))
+    builder.add_sequence((ideate, select_topic, write_draft, fact_check, review, save_version))
     builder.add_node(edit)
     builder.add_edge(START, "ideate")
     builder.add_conditional_edges("save_version", route_after_review)
-    builder.add_edge("edit", "review")
+    builder.add_edge("edit", "fact_check")
     return builder.compile(checkpointer=checkpointer)

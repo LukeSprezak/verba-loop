@@ -3,11 +3,11 @@ from dataclasses import dataclass
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel, Field
 
-from verba_loop.graph import quote_in
 from verba_loop.i18n import t
 from verba_loop.llm import chat_model
 from verba_loop.profile import AuthorProfile
 from verba_loop.prompt_loader import load_prompt
+from verba_loop.quotes import quote_in
 
 
 class Violation(BaseModel):

@@ -43,3 +43,11 @@ schema.rule_violations.rule: "Treść ocenianej zasady stylu, przepisana dosłow
 schema.rule_violations.violations: "Wszystkie naruszenia tej zasady w tekście, każde jako osobny wpis. Pusta lista, gdy zasada jest spełniona."
 schema.violation.quote: "Dosłowny cytat z tekstu, który narusza zasadę. Bez skracania i bez wielokropka."
 schema.violation.explanation: "Krótko: dlaczego ten fragment narusza zasadę."
+
+schema.claim.kind: "Rodzaj identyfikatora: python_symbol, sql_function albo other."
+schema.claim.identifier: "Identyfikator bez nawiasów i argumentów; dla python_symbol pełna ścieżka importu."
+schema.claim.quote: "Dosłowny cytat z tekstu, w którym występuje identyfikator."
+schema.claims.claims: "Identyfikatory z tekstu, każdy raz. Pusta lista, gdy tekst żadnych nie wymienia."
+
+fact.python_symbol: "Symbol Pythona {identifier} nie istnieje w zainstalowanej wersji biblioteki. Fragment: „{quote}”"
+fact.sql_function: "Funkcja {identifier} nie istnieje w PostgreSQL. Fragment: „{quote}”"
