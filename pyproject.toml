@@ -21,7 +21,9 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "ruff>=0.17.6",
 ]
 
 [tool.pytest.ini_options]
@@ -29,3 +31,70 @@ testpaths = ["tests"]
 markers = ["eval: evaluations with real LLM calls, run with -m eval"]
 addopts = "-m 'not eval'"
 filterwarnings = ["ignore::DeprecationWarning:langsmith.*"]
+
+# Reguły z „Efektywnego Pythona” B. Slatkina (wyd. III); §N to numer sposobu.
+[tool.ruff]
+line-length = 120         # §2: szerokość, pod którą pisany jest kod projektu
+target-version = "py314"
+
+[tool.ruff.format]
+# ruff format zastępuje black (§2)
+
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true  # z reguł „preview” tylko te wpisane z nazwy
+select = [
+    "E", "W", "F",  # PEP 8 i błędy wykrywalne przed startem (§2, §3)
+    "N",            # nazwy wg PEP 8 (§2)
+    "UP",           # f-stringi (§11), super() (§53), yield from (§45)
+    "B",            # domyślne [] i {} (§36), zip strict (§18), raise from (§88), stacklevel (§123)
+    "B909",         # zmiana listy w trakcie iteracji (§22) – preview
+    "C4",           # lista składana zamiast map/filter (§40), any/all z generatorem (§23)
+    "SIM",          # dict.get (§26), enumerate (§17)
+    "FBT",          # flagi bool tylko po nazwie (§37)
+    "COM818",       # przypadkowa krotka przez przecinek (§6)
+    "ISC001",       # niejawne sklejanie napisów (§13)
+    "ISC004",       # niejawne sklejanie w liście/krotce (§13)
+    "YTT",          # wersja Pythona przez sys.version_info (§1)
+    "DTZ",          # datetime bez strefy czasowej (§105)
+    "ASYNC",        # blokujące wywołania w coroutine (§78)
+    "BLE",          # except Exception bez logu z tracebackiem (§85)
+    "TRY300",       # dalszy ciąg po sukcesie do else (§80, §83)
+    "T10",          # zapomniany breakpoint() (§114)
+    "S102", "S307", # exec/eval (§91)
+    "S301",         # pickle tylko z zaufanego źródła (§107)
+    "S110",         # except: pass (§85)
+    "PLC0206",      # pętla po kluczach z d[k] zamiast items() (§5)
+    "PLC1802",      # if len(x) zamiast if x (§2)
+    "PLE4703",      # zmiana zbioru w trakcie iteracji (§22) – preview
+    "PLW0108",      # zbędna lambda (§39)
+    "PLW0120",      # else po pętli bez break (§19)
+    "PLW1510",      # subprocess.run bez check= (§67)
+    "PLW1514",      # open() bez encoding= (§10) – preview
+    "PLW1641",      # __eq__ bez __hash__ (§56)
+    "RUF006",       # zgubiona referencja do asyncio task (§75)
+    "RUF008", "RUF009", "RUF012",  # mutowalne domyślne w klasach (§36, §51)
+    "RUF019",       # zbędne sprawdzanie klucza (§26)
+    "RUF032",       # Decimal z floata (§106)
+    "D",            # docstringi (§118)
+]
+ignore = [
+    "D105",  # metody magiczne nie muszą mieć docstringu
+    "D107",  # __init__ opisuje docstring klasy
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "FBT"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true            # §124
+warn_unreachable = true
+files = ["src", "scripts", "tests", ".claude/hooks"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false  # §124: typy przede wszystkim na granicach API
