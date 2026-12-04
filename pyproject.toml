@@ -3,6 +3,7 @@ name = "verba-loop"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
+    "fastapi>=0.165.1",
     "jinja2>=3.1.6",
     "langchain>=1.5.2",
     "langchain-anthropic>=1.7.13",
@@ -13,6 +14,7 @@ dependencies = [
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
+    "uvicorn>=0.55.0",
 ]
 
 [build-system]
@@ -21,6 +23,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
