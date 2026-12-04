@@ -1,0 +1,9 @@
+{
+  "app.title": "verba-loop",
+  "nav.threads": "Przebiegi",
+  "nav.new_article": "Nowy artykuł",
+  "threads.heading": "Przebiegi",
+  "new_article.heading": "Nowy artykuł",
+  "thread.heading": "Przebieg {threadId}",
+  "error.http": "Błąd {status}: {message}"
+}
