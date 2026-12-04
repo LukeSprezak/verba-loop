@@ -17,6 +17,9 @@ wizard.confirm: "\nZapisać profil? [t/N]: "
 wizard.yes: "t"
 wizard.saved: "Profil zapisany."
 
+constraint.length: "Tekst ma {words} słów, wymagane od {min} do {max}."
+constraint.missing_section: "Brakuje sekcji z konspektu: ## {heading}"
+
 schema.style.tone_of_voice: "Ton i rejestr autora w 1-2 zdaniach, np. 'bezpośredni, lekko ironiczny, techniczny bez żargonu marketingowego'."
 schema.style.style_rules: "Konkretne, sprawdzalne zasady stylu widoczne w próbkach: długość zdań, budowa akapitów, użycie przykładów i kodu, sposób zwracania się do czytelnika. Każda zasada to jedno zdanie w trybie rozkazującym."
 schema.style.banned_phrases: "Frazy i konstrukcje typowe dla generycznych tekstów blogowych i korpomowy, których autor wyraźnie unika."

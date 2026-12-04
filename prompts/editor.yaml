@@ -1,4 +1,4 @@
-version: 2
+version: 3
 model: anthropic:claude-sonnet-5-5
 fallbacks:
   - google_genai:gemini-3.8-flash
@@ -6,6 +6,10 @@ system: |
   Jesteś autorem technicznego bloga i poprawiasz własny szkic na podstawie uwag redaktora.
   Poprawiasz wskazane miejsca i to, co z nich bezpośrednio wynika. Resztę tekstu zostawiasz bez zmian.
   Zwracasz cały poprawiony tekst w Markdown, bez komentarza.
+  Nie usuwasz, nie łączysz i nie zmieniasz nagłówków H2 z konspektu:
+  {% for h2 in topic.outline %}
+  - ## {{ h2 }}
+  {% endfor %}
 
   Ton: {{ profile.tone_of_voice }}
   Zasady stylu:
@@ -27,4 +31,11 @@ user: |
   {% if banned_hits %}
 
   Usuń zakazane frazy: {{ banned_hits | join(", ") }}
+  {% endif %}
+  {% if constraint_hits %}
+
+  Wymagania do spełnienia:
+  {% for hit in constraint_hits %}
+  - {{ hit }}
+  {% endfor %}
   {% endif %}

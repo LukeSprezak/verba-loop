@@ -20,6 +20,7 @@ from verba_loop.prompt_loader import load_prompt
 
 APPROVAL_THRESHOLD = 8
 MAX_REVISIONS = 3
+MIN_WORDS, MAX_WORDS = 800, 1_500
 
 SERDE = JsonPlusSerializer(
     allowed_msgpack_modules=[
@@ -82,6 +83,7 @@ class BlogState(TypedDict):
     critique: CritiqueResult
     revision: Annotated[int, operator.add]
     banned_hits: list[str]
+    constraint_hits: list[str]
 
 
 def find_banned_phrases(text: str, phrases: list[str]) -> list[str]:
@@ -93,6 +95,16 @@ def _phrase_pattern(phrase: str) -> str:
     start = r"(?<!\w)" if re.match(r"\w", phrase) else ""
     end = r"(?!\w)" if re.search(r"\w$", phrase) else ""
     return start + re.escape(phrase) + end
+
+
+def missing_sections(draft: str, outline: list[str]) -> list[str]:
+    return [h2 for h2 in outline if f"## {h2}" not in draft]
+
+
+def check_constraints(draft: str, outline: list[str]) -> list[str]:
+    words = len(draft.split())
+    length = [] if MIN_WORDS <= words <= MAX_WORDS else [t("constraint.length", words=words, min=MIN_WORDS, max=MAX_WORDS)]
+    return length + [t("constraint.missing_section", heading=h2) for h2 in missing_sections(draft, outline)]
 
 
 def ideate(state: BlogState) -> dict:
@@ -112,9 +124,15 @@ def select_topic(state: BlogState) -> dict:
 def write_draft(state: BlogState) -> dict:
     spec = load_prompt("writer")
     message = chat_model(spec).invoke(
-        spec.render(profile=state["profile"], topic=state["topic"], extra_notes=state["extra_notes"])
+        spec.render(
+            profile=state["profile"],
+            topic=state["topic"],
+            extra_notes=state["extra_notes"],
+            min_words=MIN_WORDS,
+            max_words=MAX_WORDS,
+        )
     )
-    return {"draft": message.text}
+    return {"draft": str(message.text)}
 
 
 def review(state: BlogState) -> dict:
@@ -128,7 +146,11 @@ def review(state: BlogState) -> dict:
         )
     )
     assert isinstance(result, CritiqueResult)
-    return {"critique": result, "banned_hits": find_banned_phrases(state["draft"], state["profile"].banned_phrases)}
+    return {
+        "critique": result,
+        "banned_hits": find_banned_phrases(state["draft"], state["profile"].banned_phrases),
+        "constraint_hits": check_constraints(state["draft"], state["topic"].outline),
+    }
 
 
 def edit(state: BlogState) -> dict:
@@ -136,21 +158,24 @@ def edit(state: BlogState) -> dict:
     message = chat_model(spec).invoke(
         spec.render(
             profile=state["profile"],
+            topic=state["topic"],
             draft=state["draft"],
             critique=state["critique"],
             banned_hits=state["banned_hits"],
+            constraint_hits=state["constraint_hits"],
         )
     )
-    return {"draft": message.text, "revision": 1}
+    return {"draft": str(message.text), "revision": 1}
 
 
 def save_version(state: BlogState, config: RunnableConfig, runtime: Runtime[Context]) -> dict:
     runtime.context.conn.execute(
         """
-        INSERT INTO drafts (thread_id, version, content, critique, banned_hits)
-        VALUES (%s, %s, %s, %s::jsonb, %s)
+        INSERT INTO drafts (thread_id, version, content, critique, banned_hits, constraint_hits)
+        VALUES (%s, %s, %s, %s::jsonb, %s, %s)
         ON CONFLICT (thread_id, version) DO UPDATE
-        SET content = EXCLUDED.content, critique = EXCLUDED.critique, banned_hits = EXCLUDED.banned_hits
+        SET content = EXCLUDED.content, critique = EXCLUDED.critique,
+            banned_hits = EXCLUDED.banned_hits, constraint_hits = EXCLUDED.constraint_hits
         """,
         (
             config["configurable"]["thread_id"],
@@ -158,6 +183,7 @@ def save_version(state: BlogState, config: RunnableConfig, runtime: Runtime[Cont
             state["draft"],
             state["critique"].model_dump_json(),
             state["banned_hits"],
+            state["constraint_hits"],
         ),
     )
     return {}
@@ -165,7 +191,8 @@ def save_version(state: BlogState, config: RunnableConfig, runtime: Runtime[Cont
 
 def route_after_review(state: BlogState) -> Literal["edit", "__end__"]:
     nothing_to_fix = state["critique"].approved or not state["critique"].issues
-    if (nothing_to_fix and not state["banned_hits"]) or state["revision"] >= MAX_REVISIONS:
+    blocked = state["banned_hits"] or state["constraint_hits"]
+    if (nothing_to_fix and not blocked) or state["revision"] >= MAX_REVISIONS:
         return END
     return "edit"
 

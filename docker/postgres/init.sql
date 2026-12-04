@@ -15,6 +15,7 @@ CREATE TABLE drafts (
     content     text NOT NULL,
     critique    jsonb NOT NULL,
     banned_hits text[] NOT NULL,
+    constraint_hits text[] NOT NULL DEFAULT '{}',
     created_at  timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (thread_id, version)
 );

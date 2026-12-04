@@ -1,10 +1,9 @@
 import pytest
 
 from tests.evals.conftest import EvalRun
-from verba_loop.graph import find_banned_phrases
+from verba_loop.graph import MAX_WORDS, MIN_WORDS, find_banned_phrases, missing_sections
 
 MAX_VIOLATIONS_PER_1K = 5.0
-MIN_WORDS, MAX_WORDS = 800, 1_500
 
 pytestmark = pytest.mark.eval
 
@@ -14,8 +13,7 @@ def test_no_banned_phrases(eval_run: EvalRun) -> None:
 
 
 def test_outline_followed(eval_run: EvalRun) -> None:
-    missing = [h2 for h2 in eval_run.state["topic"].outline if f"## {h2}" not in eval_run.state["draft"]]
-    assert missing == []
+    assert missing_sections(eval_run.state["draft"], eval_run.state["topic"].outline) == []
 
 
 def test_length_within_bounds(eval_run: EvalRun) -> None:

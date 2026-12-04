@@ -5,7 +5,7 @@ from jinja2 import UndefinedError
 from pydantic import ValidationError
 
 from verba_loop import prompt_loader
-from verba_loop.graph import CritiqueResult, Issue, Topic
+from verba_loop.graph import MAX_WORDS, MIN_WORDS, CritiqueResult, Issue, Topic
 from verba_loop.profile import AuthorProfile
 from verba_loop.prompt_loader import PROMPTS_DIR, load_prompt
 
@@ -47,7 +47,9 @@ def test_unknown_yaml_key_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 @pytest.mark.parametrize("extra_notes", [None, "dodaj przykład"])
 def test_writer_render_is_clean(profile: AuthorProfile, topic: Topic, extra_notes: str | None) -> None:
-    system, user = (m.content for m in load_prompt("writer").render(profile=profile, topic=topic, extra_notes=extra_notes))
+    system, user = (m.content for m in load_prompt("writer").render(
+        profile=profile, topic=topic, extra_notes=extra_notes, min_words=MIN_WORDS, max_words=MAX_WORDS
+    ))
     assert isinstance(system, str) and isinstance(user, str)
     assert_clean(system)
     assert_clean(user)
@@ -59,7 +61,7 @@ def test_writer_render_is_clean(profile: AuthorProfile, topic: Topic, extra_note
         assert extra_notes in user
 
 
-def test_editor_render_lists_issues_and_banned_hits(profile: AuthorProfile) -> None:
+def test_editor_render_lists_issues_and_hits(profile: AuthorProfile, topic: Topic) -> None:
     critique = CritiqueResult(
         score=3,
         issues=[
@@ -67,15 +69,26 @@ def test_editor_render_lists_issues_and_banned_hits(profile: AuthorProfile) -> N
             Issue(quote="cytat B", problem="problem B", suggestion="sugestia B"),
         ],
     )
-    _, user = (
+    system, user = (
         m.content
-        for m in load_prompt("editor").render(profile=profile, draft="szkic", critique=critique, banned_hits=["game changer"])
+        for m in load_prompt("editor").render(
+            profile=profile,
+            topic=topic,
+            draft="szkic",
+            critique=critique,
+            banned_hits=["game changer"],
+            constraint_hits=["Tekst ma 612 słów"],
+        )
     )
-    assert isinstance(user, str)
+    assert isinstance(system, str) and isinstance(user, str)
+    assert_clean(system)
     assert_clean(user)
     for issue in critique.issues:
         assert issue.quote in user and issue.problem in user and issue.suggestion in user
     assert "game changer" in user
+    assert "Tekst ma 612 słów" in user
+    for h2 in topic.outline:
+        assert f"## {h2}" in system
 
 
 @pytest.mark.parametrize("with_previous", [False, True])

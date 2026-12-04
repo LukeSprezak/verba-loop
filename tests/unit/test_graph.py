@@ -7,7 +7,10 @@ from verba_loop.graph import (
     APPROVAL_THRESHOLD,
     BlogState,
     CritiqueResult,
+    MAX_WORDS,
+    MIN_WORDS,
     Issue,
+    check_constraints,
     find_banned_phrases,
     route_after_review,
 )
@@ -30,22 +33,50 @@ def test_find_banned_phrases(text: str, phrases: list[str], expected: list[str])
 
 
 @pytest.mark.parametrize(
-    ("score", "issues", "banned_hits", "revision", "expected"),
+    ("score", "issues", "banned_hits", "constraint_hits", "revision", "expected"),
     [
-        (9, 1, [], 0, END),
-        (3, 0, [], 0, END),
-        (3, 0, ["x"], 0, "edit"),
-        (9, 0, ["x"], 0, "edit"),
-        (3, 1, [], 0, "edit"),
-        (3, 1, ["x"], 3, END),
+        (9, 1, [], [], 0, END),
+        (3, 0, [], [], 0, END),
+        (3, 0, ["x"], [], 0, "edit"),
+        (9, 0, ["x"], [], 0, "edit"),
+        (9, 0, [], ["za krótki"], 0, "edit"),
+        (3, 1, [], [], 0, "edit"),
+        (3, 1, ["x"], [], 3, END),
+        (9, 0, [], ["za krótki"], 3, END),
     ],
 )
-def test_route_after_review(score: int, issues: int, banned_hits: list[str], revision: int, expected: str) -> None:
+def test_route_after_review(
+    score: int, issues: int, banned_hits: list[str], constraint_hits: list[str], revision: int, expected: str
+) -> None:
     critique = CritiqueResult(score=score, issues=[Issue(quote="q", problem="p", suggestion="s")] * issues)
-    state = cast(BlogState, {"critique": critique, "banned_hits": banned_hits, "revision": revision})
+    state = cast(
+        BlogState,
+        {"critique": critique, "banned_hits": banned_hits, "constraint_hits": constraint_hits, "revision": revision},
+    )
     assert route_after_review(state) == expected
 
 
 @pytest.mark.parametrize(("score", "approved"), [(APPROVAL_THRESHOLD - 1, False), (APPROVAL_THRESHOLD, True)])
 def test_critique_approved_at_threshold(score: int, approved: bool) -> None:
     assert CritiqueResult(score=score, issues=[]).approved is approved
+
+
+def article(words: int, headings: list[str]) -> str:
+    return "\n\n".join(f"## {h}" for h in headings) + "\n\n" + "słowo " * (words - 2 * len(headings))
+
+
+@pytest.mark.parametrize(
+    ("draft", "expected_hits"),
+    [
+        (article(MIN_WORDS, ["A", "B"]), []),
+        (article(MAX_WORDS, ["A", "B"]), []),
+        (article(MIN_WORDS - 1, ["A", "B"]), [f"{MIN_WORDS - 1} słów"]),
+        (article(MAX_WORDS + 1, ["A", "B"]), [f"{MAX_WORDS + 1} słów"]),
+        (article(MIN_WORDS, ["A"]), ["## B"]),
+    ],
+)
+def test_check_constraints(draft: str, expected_hits: list[str]) -> None:
+    hits = check_constraints(draft, ["A", "B"])
+    assert len(hits) == len(expected_hits)
+    for hit, fragment in zip(hits, expected_hits):
+        assert fragment in hit
