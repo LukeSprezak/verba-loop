@@ -1,6 +1,7 @@
 import type { ThreadDetail, TimelineStep } from '../api'
 import { formatClock, formatDuration } from '../format'
 import { t, tn } from '../i18n'
+import { card } from '../ui'
 
 function summarize(step: TimelineStep, thread: ThreadDetail): string | null {
   if (step.node === 'ideate') return tn('summary.topics', thread.proposals.length)
@@ -38,18 +39,28 @@ function summarize(step: TimelineStep, thread: ThreadDetail): string | null {
 
 export function Timeline({ thread }: { thread: ThreadDetail }) {
   return (
-    <ol className="timeline">
-      {thread.timeline.map((step) => (
-        <li key={step.started_at} className={step.finished_at === null ? 'running' : 'done'}>
-          <span className="marker">{step.finished_at === null ? '●' : '✓'}</span>
-          <span className="agent">{t(`node.${step.node}`)}</span>
-          <span className="summary">{summarize(step, thread) ?? '…'}</span>
-          <span className="clock">{formatClock(step.started_at)}</span>
-          <span className="duration">
-            {step.finished_at === null ? t('thread.running_now') : formatDuration(step.started_at, step.finished_at)}
-          </span>
-        </li>
-      ))}
+    <ol className={`${card} divide-y divide-gray-200 dark:divide-gray-700 text-sm tabular-nums`}>
+      {thread.timeline.map((step) => {
+        const running = step.finished_at === null
+        return (
+          <li
+            key={step.started_at}
+            className={`grid grid-cols-[1.5rem_9rem_1fr_6rem_7rem] gap-2 px-4 py-2 ${
+              running ? 'bg-blue-50 dark:bg-blue-900/20 font-semibold' : ''
+            }`}
+          >
+            <span className={running ? 'text-blue-600 dark:text-blue-400 animate-pulse' : 'text-green-600 dark:text-green-400'}>
+              {running ? '●' : '✓'}
+            </span>
+            <span>{t(`node.${step.node}`)}</span>
+            <span className="text-gray-700 dark:text-gray-300">{summarize(step, thread) ?? '…'}</span>
+            <span className="text-gray-500 dark:text-gray-400">{formatClock(step.started_at)}</span>
+            <span className="text-gray-500 dark:text-gray-400">
+              {step.finished_at === null ? t('thread.running_now') : formatDuration(step.started_at, step.finished_at)}
+            </span>
+          </li>
+        )
+      })}
     </ol>
   )
 }

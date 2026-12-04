@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { chooseTopic, type Topic } from '../api'
 import { errorMessage } from '../format'
 import { t } from '../i18n'
+import { card, errorText, input, label, primaryButton, sectionHeading } from '../ui'
 
 export function TopicChoice({ threadId, proposals }: { threadId: string; proposals: Topic[] }) {
   const [index, setIndex] = useState<number | null>(null)
@@ -17,19 +18,32 @@ export function TopicChoice({ threadId, proposals }: { threadId: string; proposa
 
   return (
     <form
+      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault()
         if (index !== null) choose.mutate(index)
       }}
     >
-      <h2>{t('topic.heading')}</h2>
-      <div className="topic-cards">
+      <h3 className={sectionHeading}>{t('topic.heading')}</h3>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {proposals.map((topic, i) => (
-          <label key={topic.title} className={`topic-card${i === index ? ' selected' : ''}`}>
-            <input type="radio" name="topic" checked={i === index} onChange={() => setIndex(i)} disabled={locked} />
-            <h3>{topic.title}</h3>
-            <p>{topic.angle}</p>
-            <ol>
+          <label
+            key={topic.title}
+            className={`${card} p-4 cursor-pointer transition-shadow hover:shadow-md ${
+              i === index ? 'ring-2 ring-blue-500' : ''
+            }`}
+          >
+            <input
+              type="radio"
+              name="topic"
+              className="sr-only"
+              checked={i === index}
+              onChange={() => setIndex(i)}
+              disabled={locked}
+            />
+            <h4 className="font-semibold mb-2">{topic.title}</h4>
+            <p className="text-sm text-gray-700 dark:text-gray-300 mb-3">{topic.angle}</p>
+            <ol className="list-decimal ml-5 space-y-1 text-sm text-gray-600 dark:text-gray-400">
               {topic.outline.map((heading) => (
                 <li key={heading}>{heading}</li>
               ))}
@@ -37,14 +51,23 @@ export function TopicChoice({ threadId, proposals }: { threadId: string; proposa
           </label>
         ))}
       </div>
-      <label className="field">
-        {t('topic.extra_notes_label')}
-        <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} disabled={locked} />
-      </label>
-      <button type="submit" disabled={index === null || locked}>
+      <div className="max-w-2xl">
+        <label htmlFor="extra-notes" className={label}>
+          {t('topic.extra_notes_label')}
+        </label>
+        <textarea
+          id="extra-notes"
+          className={input}
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          rows={3}
+          disabled={locked}
+        />
+      </div>
+      <button type="submit" className={primaryButton} disabled={index === null || locked}>
         {t('topic.submit')}
       </button>
-      {choose.error && <p className="error">{errorMessage(choose.error)}</p>}
+      {choose.error && <p className={errorText}>{errorMessage(choose.error)}</p>}
     </form>
   )
 }

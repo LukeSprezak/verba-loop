@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { startThread } from '../api'
 import { errorMessage } from '../format'
 import { t } from '../i18n'
+import { card, errorText, input, label, pageHeading, primaryButton } from '../ui'
 
 export function NewArticle() {
   const [hint, setHint] = useState('')
@@ -15,20 +16,23 @@ export function NewArticle() {
 
   return (
     <form
+      className={`${card} p-6 max-w-2xl space-y-4`}
       onSubmit={(event) => {
         event.preventDefault()
         start.mutate()
       }}
     >
-      <h1>{t('new_article.heading')}</h1>
-      <label className="field">
-        {t('new_article.hint_label')}
-        <textarea value={hint} onChange={(event) => setHint(event.target.value)} rows={3} />
-      </label>
-      <button type="submit" disabled={start.isPending}>
+      <h2 className={pageHeading}>{t('new_article.heading')}</h2>
+      <div>
+        <label htmlFor="hint" className={label}>
+          {t('new_article.hint_label')}
+        </label>
+        <textarea id="hint" className={input} value={hint} onChange={(event) => setHint(event.target.value)} rows={3} />
+      </div>
+      <button type="submit" className={primaryButton} disabled={start.isPending}>
         {t('new_article.submit')}
       </button>
-      {start.error && <p className="error">{errorMessage(start.error)}</p>}
+      {start.error && <p className={errorText}>{errorMessage(start.error)}</p>}
     </form>
   )
 }

@@ -7,6 +7,7 @@ import { TopicChoice } from '../components/TopicChoice'
 import { VersionPanel } from '../components/VersionPanel'
 import { errorMessage } from '../format'
 import { t } from '../i18n'
+import { errorText, mutedText, pageHeading, primaryButton } from '../ui'
 
 const FINISHED: ThreadStatus[] = ['approved', 'revision_limit']
 
@@ -24,27 +25,37 @@ export function ThreadView() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['thread', threadId] }),
   })
 
-  if (error) return <p className="error">{errorMessage(error)}</p>
-  if (thread === undefined) return <p>{t('loading')}</p>
+  if (error) return <p className={errorText}>{errorMessage(error)}</p>
+  if (thread === undefined) return <p className={mutedText}>{t('loading')}</p>
   return (
-    <>
-      <header className="thread-header">
-        <h1>{thread.topic?.title ?? thread.hint ?? t('threads.untitled')}</h1>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center gap-3">
+        <h2 className={pageHeading}>{thread.topic?.title ?? thread.hint ?? t('threads.untitled')}</h2>
         <StatusBadge status={thread.status} />
-        <a href={thread.langfuse_url} target="_blank" rel="noreferrer">
+        <a
+          href={thread.langfuse_url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+        >
           {t('thread.langfuse')}
         </a>
         {thread.status === 'stalled' && (
-          <button onClick={() => resume.mutate()} disabled={resume.isPending}>
+          <button className={primaryButton} onClick={() => resume.mutate()} disabled={resume.isPending}>
             {t('thread.resume')}
           </button>
         )}
       </header>
-      {resume.error && <p className="error">{errorMessage(resume.error)}</p>}
+      {resume.error && <p className={errorText}>{errorMessage(resume.error)}</p>}
       {thread.status === 'waiting_for_topic' && <TopicChoice threadId={threadId} proposals={thread.proposals} />}
-      {thread.status === 'running' && thread.topic === null && <p>{t('thread.ideator_working')}</p>}
+      {thread.status === 'running' && thread.topic === null && (
+        <p className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
+          <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          {t('thread.ideator_working')}
+        </p>
+      )}
       {thread.timeline.length > 0 && <Timeline thread={thread} />}
       {thread.versions.length > 0 && <VersionPanel versions={thread.versions} />}
-    </>
+    </div>
   )
 }
