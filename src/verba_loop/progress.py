@@ -31,12 +31,14 @@ class TimelineStep:
     """One node run; `finished_at` is None while it runs or waits for the author.
 
     `version` is the draft version the step wrote or checked, None for steps before the first draft.
+    `resumed_at` is set when the run died during the step and was restarted then.
     """
 
     node: str
     started_at: datetime
     finished_at: datetime | None
     version: int | None
+    resumed_at: datetime | None
 
 
 def from_snapshot(snapshot: StateSnapshot) -> CheckpointView:
@@ -50,11 +52,12 @@ def from_snapshot(snapshot: StateSnapshot) -> CheckpointView:
     )
 
 
-def build_timeline(checkpoints: Sequence[CheckpointView]) -> list[TimelineStep]:
+def build_timeline(checkpoints: Sequence[CheckpointView], resumes: Sequence[datetime] = ()) -> list[TimelineStep]:
     """List agent steps from checkpoints ordered oldest first.
 
     The node a checkpoint schedules runs until the next checkpoint is written; the last checkpoint's
-    node is still running. Technical nodes are left out.
+    node is still running. Technical nodes are left out. A resume writes no checkpoint, so `resumes`
+    tells which step was restarted and when.
     """
     spans: list[tuple[str, datetime, datetime | None]] = [
         (current.next[0], current.created_at, following.created_at)
@@ -71,7 +74,16 @@ def build_timeline(checkpoints: Sequence[CheckpointView]) -> list[TimelineStep]:
         runs[node] += 1
         offset = _VERSION_OFFSET.get(node)
         version = None if offset is None else runs[node] + offset
-        timeline.append(TimelineStep(node=node, started_at=started_at, finished_at=finished_at, version=version))
+        restarts = [r for r in resumes if started_at < r and (finished_at is None or r < finished_at)]
+        timeline.append(
+            TimelineStep(
+                node=node,
+                started_at=started_at,
+                finished_at=finished_at,
+                version=version,
+                resumed_at=max(restarts, default=None),
+            )
+        )
     return timeline
 
 

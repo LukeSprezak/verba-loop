@@ -26,5 +26,6 @@ CREATE TABLE threads (
     thread_id  text PRIMARY KEY,
     origin     text NOT NULL CHECK (origin IN ('panel', 'cli', 'eval')),
     hint       text,
-    created_at timestamptz NOT NULL DEFAULT now()
+    created_at timestamptz NOT NULL DEFAULT now(),
+    resumed_at timestamptz[] NOT NULL DEFAULT '{}'  -- panel resumes of a stalled run
 );

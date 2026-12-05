@@ -89,3 +89,6 @@ def test_resume_stalled_thread(
 
     assert client.post(f"/api/threads/{thread_id}/resume").status_code == 202
     runs.resume.assert_called_once_with(thread_id)
+    thread = get_thread(db_conn, thread_id)
+    assert thread is not None
+    assert len(thread.resumed_at) == 1

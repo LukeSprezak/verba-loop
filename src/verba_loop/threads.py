@@ -14,12 +14,13 @@ Origin = Literal["panel", "cli", "eval"]
 
 
 class ThreadRow(BaseModel):
-    """A graph thread and where it was started from."""
+    """A graph thread, where it was started from and when the panel resumed it after a crash."""
 
     thread_id: str
     origin: Origin
     hint: str | None
     created_at: datetime
+    resumed_at: list[datetime]
 
 
 class DraftVersion(BaseModel):
@@ -49,11 +50,16 @@ def register_thread(conn: psycopg.Connection, thread_id: str, origin: Origin, hi
     conn.execute("INSERT INTO threads (thread_id, origin, hint) VALUES (%s, %s, %s)", (thread_id, origin, hint))
 
 
+def record_resume(conn: psycopg.Connection, thread_id: str) -> None:
+    """Remember that a stalled run of the thread was restarted now."""
+    conn.execute("UPDATE threads SET resumed_at = array_append(resumed_at, now()) WHERE thread_id = %s", (thread_id,))
+
+
 def get_thread(conn: psycopg.Connection, thread_id: str) -> ThreadRow | None:
     """Return the thread, or None when it was never registered."""
     with conn.cursor(row_factory=class_row(ThreadRow)) as cur:
         return cur.execute(
-            "SELECT thread_id, origin, hint, created_at FROM threads WHERE thread_id = %s", (thread_id,)
+            "SELECT thread_id, origin, hint, created_at, resumed_at FROM threads WHERE thread_id = %s", (thread_id,)
         ).fetchone()
 
 
@@ -61,7 +67,8 @@ def list_threads(conn: psycopg.Connection, origins: Collection[Origin]) -> list[
     """Return threads started from the given origins, newest first."""
     with conn.cursor(row_factory=class_row(ThreadRow)) as cur:
         return cur.execute(
-            "SELECT thread_id, origin, hint, created_at FROM threads WHERE origin = ANY(%s) ORDER BY created_at DESC",
+            "SELECT thread_id, origin, hint, created_at, resumed_at FROM threads"
+            " WHERE origin = ANY(%s) ORDER BY created_at DESC",
             (list(origins),),
         ).fetchall()
 

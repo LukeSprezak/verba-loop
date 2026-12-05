@@ -4,7 +4,7 @@ import psycopg
 import pytest
 
 from verba_loop.graph import CritiqueResult, Issue
-from verba_loop.threads import get_thread, list_threads, load_versions, register_thread
+from verba_loop.threads import get_thread, list_threads, load_versions, record_resume, register_thread
 
 pytestmark = pytest.mark.db
 
@@ -58,3 +58,16 @@ def test_load_versions_reads_drafts(db_conn: psycopg.Connection, make_thread_id:
     assert first.constraint_hits == ["za krótki"]
     assert second.fact_hits == ["zły identyfikator"]
     assert first.model_dump()["words"] == 3
+
+
+def test_record_resume_appends_timestamps(db_conn: psycopg.Connection, make_thread_id: Callable[[], str]) -> None:
+    thread_id = make_thread_id()
+    register_thread(db_conn, thread_id, "panel", None)
+
+    record_resume(db_conn, thread_id)
+    record_resume(db_conn, thread_id)
+
+    row = get_thread(db_conn, thread_id)
+    assert row is not None
+    first, second = row.resumed_at
+    assert first <= second

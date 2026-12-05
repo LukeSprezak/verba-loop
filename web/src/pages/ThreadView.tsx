@@ -25,10 +25,16 @@ export function ThreadView() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['thread', threadId] }),
   })
 
-  if (error) return <p className={errorText}>{errorMessage(error)}</p>
-  if (thread === undefined) return <p className={mutedText}>{t('loading')}</p>
+  if (thread === undefined) {
+    return error ? <p className={errorText}>{errorMessage(error)}</p> : <p className={mutedText}>{t('loading')}</p>
+  }
   return (
     <div className="space-y-6">
+      {error && (
+        <p className={`${errorText} rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-2`}>
+          {t('thread.refresh_failed', { message: errorMessage(error) })}
+        </p>
+      )}
       <header className="flex flex-wrap items-center gap-3">
         <h2 className={pageHeading}>{thread.topic?.title ?? thread.hint ?? t('threads.untitled')}</h2>
         <StatusBadge status={thread.status} />

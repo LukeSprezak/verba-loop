@@ -53,10 +53,19 @@ export function Timeline({ thread }: { thread: ThreadDetail }) {
               {running ? '●' : '✓'}
             </span>
             <span>{t(`node.${step.node}`)}</span>
-            <span className="text-gray-700 dark:text-gray-300">{summarize(step, thread) ?? '…'}</span>
+            <span className="text-gray-700 dark:text-gray-300">
+              {summarize(step, thread) ?? '…'}
+              {step.resumed_at !== null && (
+                <span className="ml-2 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                  {t('thread.resumed', { time: formatClock(step.resumed_at) })}
+                </span>
+              )}
+            </span>
             <span className="text-gray-500 dark:text-gray-400">{formatClock(step.started_at)}</span>
             <span className="text-gray-500 dark:text-gray-400">
-              {step.finished_at === null ? t('thread.running_now') : formatDuration(step.started_at, step.finished_at)}
+              {step.finished_at === null
+                ? t('thread.running_now')
+                : formatDuration(step.resumed_at ?? step.started_at, step.finished_at)}
             </span>
           </li>
         )

@@ -37,6 +37,8 @@ export interface TimelineStep {
   finished_at: string | null
   // draft version the step wrote or checked; null before the first draft
   version: number | null
+  // set when the run died during the step and the panel restarted it then
+  resumed_at: string | null
 }
 
 export interface ThreadSummary {

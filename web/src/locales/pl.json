@@ -70,5 +70,7 @@
   "version.banned_hits": "Zakazane frazy",
   "version.fact_hits": "Błędy faktograficzne",
   "version.none": "brak",
-  "version.not_measured": "nie mierzono w tej wersji"
+  "version.not_measured": "nie mierzono w tej wersji",
+  "thread.resumed": "wznowiony o {time}",
+  "thread.refresh_failed": "Nie udało się odświeżyć, pokazuję ostatni stan. {message}"
 }

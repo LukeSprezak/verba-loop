@@ -31,6 +31,7 @@ from verba_loop.threads import (
     get_thread,
     list_threads,
     load_versions,
+    record_resume,
     register_thread,
 )
 
@@ -154,7 +155,7 @@ def get_thread_detail(thread_id: str, svc: Annotated[Services, Depends(services)
         proposals=values.get("proposals", []),
         topic=values.get("topic"),
         extra_notes=values.get("extra_notes"),
-        timeline=build_timeline(views),
+        timeline=build_timeline(views, thread.resumed_at),
         versions=versions,
         langfuse_url=_langfuse_url(thread_id),
     )
@@ -227,6 +228,8 @@ def resume_thread(thread_id: str, svc: Annotated[Services, Depends(services)]) -
     if _status(thread, _latest(svc.graph.get_state(_config(thread_id))), svc) != "stalled":
         raise HTTPException(status_code=409, detail=t("api.not_stalled", thread_id=thread_id))
     svc.runs.resume(thread_id)
+    with svc.app_pool.connection() as conn:
+        record_resume(conn, thread_id)
 
 
 def _registered(conn: psycopg.Connection, thread_id: str) -> ThreadRow:
